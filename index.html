@@ -8,6 +8,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#F7F5F0">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -68,7 +71,7 @@
         <header class="sticky top-0 z-30 bg-[#F7F5F0]/90 dark:bg-[#1E1C1A]/90 backdrop-blur-md border-b border-[#E4DFD5] dark:border-[#332F2B] px-4 py-3 pt-safe">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-[#7F1D1D] dark:bg-[#991B1B] flex items-center justify-center text-[#FAF8F5] shadow-xs">
+                    <div class="w-9 h-9 rounded-xl bg-[#7F1D1D] dark:bg-[#991B1B] flex items-center justify-center text-[#FAF8F5] shadow-sm">
                         <i class="fa-solid fa-book-open text-sm"></i>
                     </div>
                     <div>
@@ -100,6 +103,12 @@
 
         <!-- 內容滾動區 -->
         <main class="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 no-scrollbar">
+
+            <!-- 月底備份提醒橫幅（需使用者點擊才可喚起分享/儲存） -->
+            <div id="backup-banner" class="hidden flex items-center justify-between gap-3 bg-[#FBF3E4] dark:bg-[#2E281E] border border-[#E3D5B8] dark:border-[#4A3F2B] rounded-2xl p-3">
+                <div class="text-xs text-[#7A5A22] dark:text-[#D9A760] font-semibold">📅 本月尚未備份，點右側一鍵備份</div>
+                <button type="button" onclick="window.app.triggerBackupNow(false)" class="shrink-0 text-xs font-semibold bg-[#7F1D1D] text-[#FAF8F5] px-3 py-1.5 rounded-lg active:scale-95">立即備份</button>
+            </div>
 
             <!-- ================= 分頁 1：帳戶盤點（日常總額） ================= -->
             <section id="tab-accounts" class="space-y-4">
@@ -243,7 +252,7 @@
                             <p class="text-[11px] text-[#8C8275]">含息總資產 vs. 帳面市值對照</p>
                         </div>
                         <div class="flex bg-[#EFECE6] dark:bg-[#1D1B18] rounded-xl p-0.5 text-[11px] font-semibold border border-[#E0DAD0] dark:border-[#36312C]">
-                            <button type="button" onclick="window.app.setSnapshotRange(6)" id="range-btn-6" class="px-2 py-1 rounded-lg bg-[#FAF8F5] dark:bg-[#36322D] text-[#3E3A36] dark:text-[#FAF8F5] shadow-2xs">近6期</button>
+                            <button type="button" onclick="window.app.setSnapshotRange(6)" id="range-btn-6" class="px-2 py-1 rounded-lg bg-[#FAF8F5] dark:bg-[#36322D] text-[#3E3A36] dark:text-[#FAF8F5] shadow-sm">近6期</button>
                             <button type="button" onclick="window.app.setSnapshotRange(12)" id="range-btn-12" class="px-2 py-1 rounded-lg text-[#8C8275]">近12期</button>
                             <button type="button" onclick="window.app.setSnapshotRange(0)" id="range-btn-0" class="px-2 py-1 rounded-lg text-[#8C8275]">全部</button>
                         </div>
@@ -470,7 +479,7 @@
 
     <!-- ================= 抽屜 1：輸入帳戶餘額計算機抽屜 ================= -->
     <div id="balance-drawer" class="fixed inset-0 z-50 hidden">
-        <div onclick="window.app.closeBalanceDrawer()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-xs"></div>
+        <div onclick="window.app.closeBalanceDrawer()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
         <div class="absolute bottom-0 left-0 right-0 max-w-md mx-auto bg-[#FAF8F5] dark:bg-[#24211E] rounded-t-3xl p-5 pb-safe shadow-2xl border-t border-[#E2DBD0] dark:border-[#38332E] space-y-4">
             <div class="flex items-center justify-between">
                 <div>
@@ -514,13 +523,17 @@
                 <button type="button" onclick="window.app.calcInput('0')" class="py-3.5 rounded-xl bg-[#F4F1EA] dark:bg-[#2E2A26] hover:bg-[#EAE5DC] text-lg font-semibold active:scale-95">0</button>
                 <button type="button" onclick="window.app.calcEquals()" class="py-3.5 rounded-xl bg-[#E8E2D7] dark:bg-[#3A3530] text-[#3E3A36] dark:text-[#FAF8F5] text-lg font-semibold active:scale-95">=</button>
                 <button type="button" onclick="window.app.saveAccountBalance()" class="py-3.5 rounded-xl bg-[#7F1D1D] hover:bg-[#6B1818] text-[#FAF8F5] text-sm font-semibold active:scale-95">儲存</button>
+
+                <button type="button" onclick="window.app.calcOp('*')" class="py-3 rounded-xl bg-[#E6ECE3] dark:bg-[#2B3627] text-[#4B6342] dark:text-[#8FB082] text-lg font-semibold active:scale-95">×</button>
+                <button type="button" onclick="window.app.calcOp('/')" class="py-3 rounded-xl bg-[#E6ECE3] dark:bg-[#2B3627] text-[#4B6342] dark:text-[#8FB082] text-lg font-semibold active:scale-95">÷</button>
+                <button type="button" onclick="window.app.clearAccountBalance()" class="col-span-2 py-3 rounded-xl bg-[#F5E6E6] dark:bg-[#3A2626] text-[#8B2626] dark:text-[#E07A7A] text-xs font-semibold active:scale-95">重置為「待盤點」</button>
             </div>
         </div>
     </div>
 
     <!-- ================= 彈窗 2：新增 / 編輯帳戶 ================= -->
     <div id="account-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-        <div onclick="window.app.closeAccountModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-xs"></div>
+        <div onclick="window.app.closeAccountModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
         <div class="relative w-full max-w-sm bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-5 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-4">
             <div class="flex items-center justify-between">
                 <h3 id="account-modal-title" class="text-base font-semibold text-[#2C2926] dark:text-[#F3EFEA]">新增盤點帳戶</h3>
@@ -573,7 +586,7 @@
 
     <!-- ================= 彈窗 3：新增 / 編輯股票持股 ================= -->
     <div id="stock-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-        <div onclick="window.app.closeStockModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-xs"></div>
+        <div onclick="window.app.closeStockModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
         <div class="relative w-full max-w-sm bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-5 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-3.5 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
                 <h3 id="stock-modal-title" class="text-base font-semibold text-[#2C2926] dark:text-[#F3EFEA]">新增股票持股</h3>
@@ -644,7 +657,7 @@
 
     <!-- ================= 彈窗 4：匯率設定 / 清空確認 ================= -->
     <div id="fx-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-        <div onclick="window.app.closeFxModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-xs"></div>
+        <div onclick="window.app.closeFxModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
         <div class="relative w-full max-w-xs bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-5 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-3">
             <h3 class="text-base font-semibold text-[#2C2926] dark:text-[#F3EFEA]">設定美金匯率 (USD/TWD)</h3>
             <p class="text-xs text-[#8C8275]">用於將美股總市值與配息換算為新台幣加總</p>
@@ -658,7 +671,7 @@
     </div>
 
     <div id="clear-confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
-        <div onclick="window.app.closeClearConfirmModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-xs"></div>
+        <div onclick="window.app.closeClearConfirmModal()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
         <div class="relative w-full max-w-xs bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-5 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-3">
             <h3 class="text-base font-semibold text-[#8B2626] dark:text-[#E07A7A]">確定要清空所有手帳資料？</h3>
             <p class="text-xs text-[#7A7064] dark:text-[#A3998B]">此動作將刪除所有月份的帳戶餘額、備忘錄、股票持股與快照紀錄，建議先匯出備份。</p>
@@ -776,6 +789,10 @@
                     box.classList.remove('opacity-100', 'translate-y-0');
                     box.classList.add('opacity-0', 'translate-y-2');
                 }, 2600);
+            }
+
+            function esc(v) {
+                return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             }
 
             function formatTWD(num) {
@@ -1030,8 +1047,8 @@
                             <div class="flex items-center gap-2.5">
                                 <span class="text-xs font-semibold text-[#8C8275] w-5 text-center">${idx + 1}</span>
                                 <div>
-                                    <div class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${acc.name}</div>
-                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${acc.category}</span>
+                                    <div class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${esc(acc.name)}</div>
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${esc(acc.category)}</span>
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5">
@@ -1049,10 +1066,10 @@
                     <div onclick="window.app.openBalanceDrawer('${acc.id}')" class="bg-[#FAF8F5] dark:bg-[#25221F] hover:bg-[#F3EFE8] dark:hover:bg-[#2C2824] rounded-2xl p-3.5 border border-[#E2DBD0] dark:border-[#38332E] muji-card flex items-center justify-between cursor-pointer transition active:scale-[0.99]">
                         <div class="space-y-1">
                             <div class="flex items-center gap-2">
-                                <span class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${acc.name}</span>
+                                <span class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${esc(acc.name)}</span>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${isLiability ? '負債' : '資產'} · ${acc.category}</span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md ${badgeClass}">${isLiability ? '負債' : '資產'} · ${esc(acc.category)}</span>
                             </div>
                         </div>
                         <div class="text-right">
@@ -1088,10 +1105,16 @@
                     showToast(`上個月 (${prevMk}) 尚無餘額紀錄可帶入`);
                     return;
                 }
-                state.balances[mk] = { ...prevData };
+                const cur = state.balances[mk] || {};
+                if (Object.keys(cur).length > 0) {
+                    if (!window.confirm('本月已有部分盤點紀錄。\n按「確定」＝只帶入尚未填寫的帳戶（不覆蓋已填）\n按「取消」＝不做任何變更')) return;
+                    state.balances[mk] = { ...prevData, ...cur };
+                } else {
+                    state.balances[mk] = { ...prevData };
+                }
                 saveState();
                 renderAccountsTab();
-                showToast(`已成功帶入 ${prevMk} 的帳戶餘額`);
+                showToast(`已帶入 ${prevMk} 的帳戶餘額`);
             }
 
             function saveMonthlyMemo(text) {
@@ -1128,10 +1151,10 @@
                 document.getElementById('drawer-account-name').textContent = acc.name;
                 const badge = document.getElementById('drawer-account-type-badge');
                 if (acc.type === 'liability') {
-                    badge.textContent = `負債項目 · ${acc.category}`;
+                    badge.textContent = `負債項目 · ${esc(acc.category)}`;
                     badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#F5E6E6] text-[#8B2626]';
                 } else {
-                    badge.textContent = `現金資產 · ${acc.category}`;
+                    badge.textContent = `現金資產 · ${esc(acc.category)}`;
                     badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#E6ECE3] text-[#4B6342]';
                 }
 
@@ -1157,7 +1180,7 @@
                     disp.textContent = isNaN(num) ? calcCurrent : num.toLocaleString('zh-TW');
                 }
                 if (expr) {
-                    expr.textContent = calcPrev !== null && calcOperator ? `${Number(calcPrev).toLocaleString('zh-TW')} ${calcOperator}` : '';
+                    expr.textContent = calcPrev !== null && calcOperator ? `${Number(calcPrev).toLocaleString('zh-TW')} ${({'*':'×','/':'÷','-':'−'})[calcOperator] || calcOperator}` : '';
                 }
             }
 
@@ -1206,11 +1229,36 @@
                 let res = calcPrev;
                 if (calcOperator === '+') res = calcPrev + curr;
                 if (calcOperator === '-') res = Math.max(0, calcPrev - curr);
+                if (calcOperator === '*') res = calcPrev * curr;
+                if (calcOperator === '/') res = curr === 0 ? calcPrev : calcPrev / curr;
                 calcCurrent = String(Math.round(res));
                 calcPrev = null;
                 calcOperator = null;
                 calcResetNext = true;
                 updateCalcDisplay();
+            }
+
+            function clearAccountBalance() {
+                if (!activeDrawerAccountId) return;
+                const mk = getMonthKey();
+                if (state.balances[mk]) delete state.balances[mk][activeDrawerAccountId];
+                saveState();
+                closeBalanceDrawer();
+                renderAccountsTab();
+                showToast('已重置為待盤點');
+            }
+
+            function handleCalcKey(e) {
+                const drawer = document.getElementById('balance-drawer');
+                if (!drawer || drawer.classList.contains('hidden')) return;
+                if (/^[0-9]$/.test(e.key)) calcInput(e.key);
+                else if (['+', '-', '*', '/'].includes(e.key)) calcOp(e.key);
+                else if (e.key === 'Backspace') calcBackspace();
+                else if (e.key === '=') calcEquals();
+                else if (e.key === 'Enter') { e.preventDefault(); saveAccountBalance(); }
+                else if (e.key === 'Escape') closeBalanceDrawer();
+                else return;
+                if (e.key !== 'Enter' && e.key !== 'Escape') e.preventDefault();
             }
 
             function saveAccountBalance() {
@@ -1389,8 +1437,8 @@
                             <div class="flex items-center justify-between">
                                 <div>
                                     <div class="flex items-center gap-1.5">
-                                        <span class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${s.symbol}</span>
-                                        <span class="text-xs text-[#6E6459] dark:text-[#B5ABA0]">${s.name || ''}</span>
+                                        <span class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">${esc(s.symbol)}</span>
+                                        <span class="text-xs text-[#6E6459] dark:text-[#B5ABA0]">${esc(s.name || '')}</span>
                                     </div>
                                     <div class="text-[11px] text-[#8C8275] mt-0.5 tabular-nums">
                                         ${shares.toLocaleString()} 股 · 均價 ${formatNumber(cost)} · 收盤 ${formatNumber(price)}${s.priceDate ? ` <span class="text-[#A3998B]">(${s.priceDate})</span>` : ''}
@@ -1705,7 +1753,7 @@
                     const btn = document.getElementById(`range-btn-${r}`);
                     if (btn) {
                         btn.className = r === range
-                            ? 'px-2 py-1 rounded-lg bg-[#FAF8F5] dark:bg-[#36322D] text-[#3E3A36] dark:text-[#FAF8F5] shadow-2xs'
+                            ? 'px-2 py-1 rounded-lg bg-[#FAF8F5] dark:bg-[#36322D] text-[#3E3A36] dark:text-[#FAF8F5] shadow-sm'
                             : 'px-2 py-1 rounded-lg text-[#8C8275]';
                     }
                 });
@@ -2037,23 +2085,47 @@
                 showToast('已匯出 JSON 完整備份檔');
             }
 
+            function csvCell(v) {
+                const t = String(v ?? '');
+                return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+            }
+
             function exportCSV() {
-                const mk = getMonthKey();
-                const monthBal = state.balances[mk] || {};
-                const rows = [['月份', '帳戶名稱', '屬性', '分類', '金額(TWD)']];
-                state.accounts.forEach(acc => {
-                    const val = monthBal[acc.id] ?? 0;
-                    rows.push([mk, acc.name, acc.type === 'liability' ? '負債' : '資產', acc.category, acc.type === 'liability' ? -val : val]);
+                const months = Object.keys(state.balances).sort();
+                const rows = [];
+                rows.push(['【帳戶餘額（負債以負數表示）】']);
+                rows.push(['月份', ...state.accounts.map(a => a.name + (a.type === 'liability' ? '(負債)' : '')), '淨流動資金', '備忘錄']);
+                months.forEach(mk => {
+                    const bal = state.balances[mk] || {};
+                    const cells = state.accounts.map(a => {
+                        const v = bal[a.id];
+                        if (v === undefined || v === null) return '';
+                        return a.type === 'liability' ? -v : v;
+                    });
+                    const net = calcMonthNetCash(mk);
+                    rows.push([mk, ...cells, net === null ? '' : net, state.memos[mk] || '']);
                 });
-                const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+                rows.push([]);
+                rows.push(['【持股明細】']);
+                rows.push(['代號', '名稱', '幣別', '股數', '均價', '收盤價', '報價日期', '累計股息', '市值(原幣)', '含息損益(原幣)']);
+                state.stocks.forEach(st => {
+                    const mv = (Number(st.shares) || 0) * (Number(st.price) || 0);
+                    const gain = mv + (Number(st.dividend) || 0) - (Number(st.shares) || 0) * (Number(st.cost) || 0);
+                    rows.push([st.symbol, st.name, st.currency, st.shares, st.cost, st.price, st.priceDate || '', st.dividend || 0, Math.round(mv * 100) / 100, Math.round(gain * 100) / 100]);
+                });
+                rows.push([]);
+                rows.push(['【資產快照】']);
+                rows.push(['日期', '股票市值(TWD)', '含息總資產(TWD)']);
+                (state.snapshots || []).forEach(sn => rows.push([sn.date, sn.marketTwd, sn.withDivTwd]));
+                const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\n');
                 const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `你記帳嗎_帳戶報表_${mk}.csv`;
+                a.download = `你記帳嗎_完整報表_${new Date().toISOString().slice(0, 10)}.csv`;
                 a.click();
                 URL.revokeObjectURL(url);
-                showToast(`已匯出 ${mk} Excel 報表 (CSV)`);
+                showToast('已匯出完整報表 (CSV)');
             }
 
             function importJSON(event) {
@@ -2091,7 +2163,7 @@
                 saveState();
                 updateAutoBackupUI();
                 showToast(state.autoBackup.enabled ? '已開啟每月底自動備份' : '已關閉自動備份');
-                if (state.autoBackup.enabled) checkAndRunMonthEndAutoBackup();
+                checkAndRunMonthEndAutoBackup();
             }
 
             function setBackupPathMode(mode) {
@@ -2232,20 +2304,18 @@
                 state.autoBackup.lastBackupTime = new Date().toLocaleString('zh-TW', { hour12: false });
                 saveState();
                 updateAutoBackupUI();
+                checkAndRunMonthEndAutoBackup();
             }
 
             function checkAndRunMonthEndAutoBackup() {
-                if (!state.autoBackup?.enabled) return;
-                const today = new Date();
-                const y = today.getFullYear();
-                const m = today.getMonth() + 1;
-                const d = today.getDate();
-                const lastDay = getDaysInMonth(y, m);
-                const ym = getMonthKey(y, m);
-
-                if (d >= lastDay - 2 && state.autoBackup.lastBackupMonth !== ym) {
-                    triggerBackupNow(false);
+                const banner = document.getElementById('backup-banner');
+                let need = false;
+                if (state.autoBackup?.enabled) {
+                    const t = new Date();
+                    const ym0 = getMonthKey(t.getFullYear(), t.getMonth() + 1);
+                    need = t.getDate() >= getDaysInMonth(t.getFullYear(), t.getMonth() + 1) - 2 && state.autoBackup.lastBackupMonth !== ym0;
                 }
+                if (banner) banner.classList.toggle('hidden', !need);
             }
 
             // ================= 範例資料與清空 =================
@@ -2297,6 +2367,13 @@
 
             function confirmClearAllData() {
                 localStorage.removeItem(STORAGE_KEY);
+                state.accounts = [
+                    { id: 'acc_1', name: '主力銀行活存', type: 'asset', category: '日常活存' },
+                    { id: 'acc_2', name: '高利數位帳戶', type: 'asset', category: '高利數位帳戶' },
+                    { id: 'acc_3', name: '證券交割戶', type: 'asset', category: '證券交割戶' },
+                    { id: 'acc_4', name: '信用卡本期未繳', type: 'liability', category: '信用卡帳單' }
+                ];
+                state.usdTwdRate = 32.5;
                 state.balances = {};
                 state.memos = {};
                 state.stocks = [];
@@ -2307,7 +2384,15 @@
                 showToast('已清空所有手帳資料');
             }
 
+            function registerServiceWorker() {
+                if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+                    navigator.serviceWorker.register('sw.js').catch(() => {});
+                }
+            }
+
             function init() {
+                document.addEventListener('keydown', handleCalcKey);
+                registerServiceWorker();
                 loadState();
                 applyTheme();
                 applyCycleDefaultMonth();
@@ -2330,6 +2415,7 @@
                 closeBalanceDrawer,
                 editCurrentDrawerAccount,
                 calcInput,
+                clearAccountBalance,
                 calcBackspace,
                 calcClear,
                 calcOp,

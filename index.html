@@ -639,7 +639,8 @@
         <div class="relative w-full max-w-xs bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-5 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-3">
             <h3 class="text-base font-semibold text-[#2C2926] dark:text-[#F3EFEA]">設定美金匯率 (USD/TWD)</h3>
             <p class="text-xs text-[#8C8275]">用於將美股總市值與配息換算為新台幣加總</p>
-            <input type="number" step="0.01" id="fx-rate-input" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F2EFE8] dark:bg-[#1B1916] text-base font-semibold border border-[#DFD8CA] dark:border-[#36312C]">
+            <button type="button" id="btn-sync-fx" onclick="window.app.syncFxRate()" class="w-full py-2 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold border border-[#DCD5C7] dark:border-[#453F39]">同步最新匯率</button>
+            <input type="number" step="0.001" id="fx-rate-input" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F2EFE8] dark:bg-[#1B1916] text-base font-semibold border border-[#DFD8CA] dark:border-[#36312C]">
             <div class="flex gap-2 pt-1">
                 <button type="button" onclick="window.app.closeFxModal()" class="flex-1 py-2.5 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-xs font-semibold">取消</button>
                 <button type="button" onclick="window.app.saveFxRate()" class="flex-1 py-2.5 rounded-xl bg-[#5C5346] text-[#FAF8F5] text-xs font-semibold">儲存匯率</button>
@@ -668,25 +669,13 @@
         (function () {
             const STORAGE_KEY = 'ni_jizhang_ma_v1';
 
-            // 內建最新熱門台美股最近一日收盤價離線備援庫
-            const FALLBACK_QUOTES = {
-                '00685L': { name: '群益臺灣加權正2', price: 6.80, currency: 'TWD', date: '最新收盤' },
-                '00631L': { name: '元大台灣50正2', price: 228.50, currency: 'TWD', date: '最新收盤' },
-                '0050': { name: '元大台灣50', price: 196.20, currency: 'TWD', date: '最新收盤' },
-                '006208': { name: '富邦台50', price: 113.80, currency: 'TWD', date: '最新收盤' },
-                '00878': { name: '國泰永續高股息', price: 22.45, currency: 'TWD', date: '最新收盤' },
-                '0056': { name: '元大高股息', price: 37.10, currency: 'TWD', date: '最新收盤' },
-                '00919': { name: '群益台灣精選高息', price: 23.60, currency: 'TWD', date: '最新收盤' },
-                '2330': { name: '台積電', price: 1045.00, currency: 'TWD', date: '最新收盤' },
-                '2317': { name: '鴻海', price: 204.50, currency: 'TWD', date: '最新收盤' },
-                '2454': { name: '聯發科', price: 1290.00, currency: 'TWD', date: '最新收盤' },
-                'AAOI': { name: 'Applied Optoelectronics', price: 32.93, currency: 'USD', date: '最新收盤' },
-                'NVDA': { name: 'NVIDIA Corp.', price: 141.95, currency: 'USD', date: '最新收盤' },
-                'AAPL': { name: 'Apple Inc.', price: 229.87, currency: 'USD', date: '最新收盤' },
-                'TSLA': { name: 'Tesla Inc.', price: 342.03, currency: 'USD', date: '最新收盤' },
-                'MSFT': { name: 'Microsoft Corp.', price: 417.00, currency: 'USD', date: '最新收盤' },
-                'QQQ': { name: 'Invesco QQQ Trust', price: 505.30, currency: 'USD', date: '最新收盤' },
-                'VOO': { name: 'Vanguard S&P 500 ETF', price: 542.10, currency: 'USD', date: '最新收盤' }
+            // 常用標的中文名稱（僅供預設名稱，不含價格）
+            const FALLBACK_NAMES = {
+                '00685L': '群益臺灣加權正2', '00631L': '元大台灣50正2', '0050': '元大台灣50',
+                '006208': '富邦台50', '00878': '國泰永續高股息', '0056': '元大高股息',
+                '00919': '群益台灣精選高息', '2330': '台積電', '2317': '鴻海', '2454': '聯發科',
+                'AAOI': 'Applied Optoelectronics', 'NVDA': 'NVIDIA Corp.', 'AAPL': 'Apple Inc.',
+                'TSLA': 'Tesla Inc.', 'MSFT': 'Microsoft Corp.', 'QQQ': 'Invesco QQQ Trust', 'VOO': 'Vanguard S&P 500 ETF'
             };
 
             const now = new Date();
@@ -724,6 +713,7 @@
             let editingStockId = null;
             let snapshotRange = 6;
             let fixedDirectoryHandle = null;
+            let modalPriceDate = '';
 
             // 報價快取（避免短時間重複查詢等待）
             const quoteMemoryCache = new Map();
@@ -1364,7 +1354,7 @@
                                         <span class="text-xs text-[#6E6459] dark:text-[#B5ABA0]">${s.name || ''}</span>
                                     </div>
                                     <div class="text-[11px] text-[#8C8275] mt-0.5 tabular-nums">
-                                        ${shares.toLocaleString()} 股 · 均價 ${formatNumber(cost)} · 收盤 ${formatNumber(price)}
+                                        ${shares.toLocaleString()} 股 · 均價 ${formatNumber(cost)} · 收盤 ${formatNumber(price)}${s.priceDate ? ` <span class="text-[#A3998B]">(${s.priceDate})</span>` : ''}
                                     </div>
                                 </div>
                                 <div class="text-right">
@@ -1383,110 +1373,85 @@
                 renderSnapshotHistoryList();
             }
 
-            // 帶逾時控制的快速 fetch
-            async function fetchWithTimeout(url, timeoutMs = 2800) {
+            // 帶逾時控制的 fetch
+            async function fetchWithTimeout(url, timeoutMs = 8000) {
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), timeoutMs);
                 try {
-                    const resp = await fetch(url, { signal: controller.signal });
+                    return await fetch(url, { signal: controller.signal });
+                } finally {
                     clearTimeout(timer);
-                    return resp;
-                } catch (e) {
-                    clearTimeout(timer);
-                    throw e;
                 }
             }
 
-            // 多通道競速抓取報價（誰先回來就用誰，最慢不超過 3 秒）
+            function daysAgoStr(n) {
+                const d = new Date(Date.now() - n * 86400000);
+                return d.toISOString().slice(0, 10);
+            }
+
+            // 向 FinMind 查詢最近一筆收盤價（台股 / 美股皆原生支援 CORS，免 Proxy、免金鑰）
+            async function fetchFinMind(dataset, sym) {
+                const url = `https://api.finmindtrade.com/api/v4/data?dataset=${dataset}&data_id=${encodeURIComponent(sym)}&start_date=${daysAgoStr(12)}`;
+                const resp = await fetchWithTimeout(url);
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const json = await resp.json();
+                const rows = json?.data || [];
+                if (!rows.length) throw new Error('No data');
+                const last = rows[rows.length - 1];
+                const price = Number(last.close ?? last.Close);
+                if (!(price > 0)) throw new Error('No price');
+                return { price: Number(price.toFixed(2)), date: last.date };
+            }
+
+            // 查詢收盤價：台股代號 → TaiwanStockPrice；其餘 → USStockPrice。失敗時回傳 null（不再使用過期的內建價格）
             async function fetchStockQuote(rawSymbol, bypassCache = false) {
-                const sym = (rawSymbol || '').trim().toUpperCase();
+                const sym = (rawSymbol || '').trim().toUpperCase().replace(/\.(TW|TWO)$/, '');
                 if (!sym) return null;
 
-                // 10 分鐘內記憶體快取命中直接秒回
                 if (!bypassCache && quoteMemoryCache.has(sym)) {
                     const cached = quoteMemoryCache.get(sym);
-                    if (Date.now() - cached.ts < 10 * 60 * 1000) {
-                        return cached.data;
-                    }
+                    if (Date.now() - cached.ts < 10 * 60 * 1000) return cached.data;
                 }
 
                 const isTw = /^\d{4,6}[A-Z]?$/.test(sym);
-                const yahooSym = isTw ? `${sym}.TW` : sym;
-                const yahooTwoSym = isTw ? `${sym}.TWO` : null;
-
-                const parseYahooPayload = (data) => {
-                    const result = data?.chart?.result?.[0];
-                    if (!result) throw new Error('No result');
-                    const meta = result.meta || {};
-                    const closes = (result.indicators?.quote?.[0]?.close || []).filter(v => v !== null && v !== undefined);
-                    let closePrice = meta.regularMarketPrice;
-                    if (meta.marketState === 'REGULAR' && closes.length >= 2) {
-                        closePrice = closes[closes.length - 2];
-                    } else if (closes.length >= 1) {
-                        closePrice = closes[closes.length - 1];
-                    }
-                    if (!closePrice) throw new Error('No price');
-                    return {
-                        symbol: sym,
-                        name: FALLBACK_QUOTES[sym]?.name || meta.shortName || sym,
-                        price: Number(closePrice.toFixed(2)),
-                        currency: isTw ? 'TWD' : (meta.currency || 'USD')
-                    };
-                };
-
-                const candidates = [];
-                const targetUrls = [
-                    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=5d`
-                ];
-                if (yahooTwoSym) {
-                    targetUrls.push(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooTwoSym)}?interval=1d&range=5d`);
-                }
-
-                // 同時向多個高速 CORS 通道發起競速請求
-                targetUrls.forEach(targetUrl => {
-                    candidates.push(
-                        fetchWithTimeout(`https://corsproxy.io/?${encodeURIComponent(targetUrl)}`, 2800)
-                            .then(r => r.json())
-                            .then(parseYahooPayload)
-                    );
-                    candidates.push(
-                        fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`, 2800)
-                            .then(r => r.json())
-                            .then(parseYahooPayload)
-                    );
-                });
-
-                // 台股額外加入 TWSE 官方即時收盤介面作為高速通道
-                if (isTw) {
-                    const twseUrl = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${sym}.tw|otc_${sym}.tw&json=1&delay=0`;
-                    candidates.push(
-                        fetchWithTimeout(`https://corsproxy.io/?${encodeURIComponent(twseUrl)}`, 2600)
-                            .then(r => r.json())
-                            .then(data => {
-                                const info = (data?.msgArray || []).find(item => item && (Number(item.z) > 0 || Number(item.y) > 0));
-                                if (!info) throw new Error('No TWSE item');
-                                const price = Number(info.z) > 0 ? Number(info.z) : Number(info.y);
-                                return {
-                                    symbol: sym,
-                                    name: info.n || FALLBACK_QUOTES[sym]?.name || sym,
-                                    price: Number(price.toFixed(2)),
-                                    currency: 'TWD'
-                                };
-                            })
-                    );
-                }
-
                 try {
-                    const fastest = await Promise.any(candidates);
-                    quoteMemoryCache.set(sym, { data: fastest, ts: Date.now() });
-                    return fastest;
+                    const r = await fetchFinMind(isTw ? 'TaiwanStockPrice' : 'USStockPrice', sym);
+                    const data = {
+                        symbol: sym,
+                        name: FALLBACK_NAMES[sym] || '',
+                        price: r.price,
+                        date: r.date,
+                        currency: isTw ? 'TWD' : 'USD'
+                    };
+                    quoteMemoryCache.set(sym, { data, ts: Date.now() });
+                    return data;
                 } catch (e) {
-                    if (FALLBACK_QUOTES[sym]) {
-                        const fallback = { symbol: sym, ...FALLBACK_QUOTES[sym] };
-                        quoteMemoryCache.set(sym, { data: fallback, ts: Date.now() });
-                        return fallback;
-                    }
+                    console.warn('報價查詢失敗:', sym, e);
                     return null;
+                }
+            }
+
+            // 同步最新 USD/TWD 匯率（open.er-api.com，支援 CORS）
+            async function fetchUsdTwdRate() {
+                const resp = await fetchWithTimeout('https://open.er-api.com/v6/latest/USD');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const json = await resp.json();
+                const rate = Number(json?.rates?.TWD);
+                if (!(rate > 0)) throw new Error('No rate');
+                return Number(rate.toFixed(3));
+            }
+
+            async function syncFxRate() {
+                const btn = document.getElementById('btn-sync-fx');
+                if (btn) { btn.disabled = true; btn.textContent = '同步中...'; }
+                try {
+                    const rate = await fetchUsdTwdRate();
+                    document.getElementById('fx-rate-input').value = rate;
+                    showToast(`已取得最新匯率 ${rate.toFixed(3)}，請按「儲存匯率」`);
+                } catch (e) {
+                    showToast('匯率同步失敗，請稍後再試或手動輸入');
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = '同步最新匯率'; }
                 }
             }
 
@@ -1506,13 +1471,16 @@
                 btn.textContent = '查收盤';
 
                 if (quote) {
-                    document.getElementById('stock-name-input').value = quote.name;
+                    if (!document.getElementById('stock-name-input').value.trim() && quote.name) {
+                        document.getElementById('stock-name-input').value = quote.name;
+                    }
                     document.getElementById('stock-currency-input').value = quote.currency;
                     document.getElementById('stock-price-input').value = quote.price;
-                    hint.textContent = `已帶入 ${quote.name} 最近收盤價：${quote.price} ${quote.currency}`;
-                    showToast(`已取得 ${sym} 收盤價 ${quote.price}`);
+                    modalPriceDate = quote.date;
+                    hint.textContent = `已帶入 ${quote.date} 收盤價：${quote.price} ${quote.currency}`;
+                    showToast(`已取得 ${sym} 收盤價 ${quote.price}（${quote.date}）`);
                 } else {
-                    hint.textContent = '查無此代號報價，請手動輸入收盤價與名稱';
+                    hint.textContent = '查無此代號報價（或服務暫時無法連線），請手動輸入收盤價';
                     showToast('查無自動報價，請手動輸入');
                 }
             }
@@ -1524,35 +1492,43 @@
                 }
                 const btn = document.getElementById('btn-refresh-quotes');
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 平行更新中...';
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 更新中...';
 
-                // 全部持股同時平行發起查詢，大幅縮短等待時間
-                const results = await Promise.all(
-                    state.stocks.map(async (s) => {
-                        const q = await fetchStockQuote(s.symbol, true);
-                        return { stock: s, quote: q };
-                    })
-                );
+                const hasUsd = state.stocks.some(s => s.currency === 'USD');
+                const [results, fxResult] = await Promise.all([
+                    Promise.all(state.stocks.map(async (s) => ({ stock: s, quote: await fetchStockQuote(s.symbol, true) }))),
+                    hasUsd ? fetchUsdTwdRate().catch(() => null) : Promise.resolve(null)
+                ]);
 
+                const failed = [];
                 let updatedCount = 0;
                 results.forEach(({ stock, quote }) => {
                     if (quote && quote.price) {
                         stock.price = quote.price;
+                        stock.priceDate = quote.date;
                         if (!stock.name && quote.name) stock.name = quote.name;
                         updatedCount++;
+                    } else {
+                        failed.push(stock.symbol);
                     }
                 });
+                if (fxResult) state.usdTwdRate = fxResult;
 
                 saveState();
                 renderStocksTab();
                 renderSummary();
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fa-solid fa-rotate"></i> 全部更新收盤價';
-                showToast(`已極速更新 ${updatedCount} 檔持股收盤價`);
+
+                let msg = `已更新 ${updatedCount} 檔收盤價`;
+                if (fxResult) msg += `，匯率 ${fxResult.toFixed(3)}`;
+                if (failed.length) msg += `；失敗：${failed.join('、')}（保留原價）`;
+                showToast(msg);
             }
 
             function openStockModal(stockId = null) {
                 editingStockId = stockId;
+                modalPriceDate = '';
                 const title = document.getElementById('stock-modal-title');
                 const delBtn = document.getElementById('btn-delete-stock');
 
@@ -1567,6 +1543,7 @@
                     document.getElementById('stock-cost-input').value = s.cost;
                     document.getElementById('stock-price-input').value = s.price;
                     document.getElementById('stock-dividend-input').value = s.dividend || 0;
+                    modalPriceDate = s.priceDate || '';
                     delBtn.classList.remove('hidden');
                 } else {
                     title.textContent = '新增股票持股';
@@ -1604,7 +1581,9 @@
                 if (editingStockId) {
                     const s = state.stocks.find(item => item.id === editingStockId);
                     if (s) {
+                        const priceChanged = Number(s.price) !== price;
                         Object.assign(s, { symbol, name, currency, shares, cost, price, dividend });
+                        if (modalPriceDate) s.priceDate = modalPriceDate; else if (priceChanged) s.priceDate = '手動';
                     }
                     showToast('已更新持股明細');
                 } else {
@@ -1616,7 +1595,8 @@
                         shares,
                         cost,
                         price,
-                        dividend
+                        dividend,
+                        priceDate: modalPriceDate || '手動'
                     });
                     showToast('已新增持股');
                 }
@@ -1652,7 +1632,7 @@
                     saveState();
                     renderStocksTab();
                     renderSummary();
-                    showToast(`已更新匯率為 ${val.toFixed(2)}`);
+                    showToast(`已更新匯率為 ${val.toFixed(3)}`);
                 }
                 closeFxModal();
             }
@@ -2299,6 +2279,7 @@
                 openFxModal,
                 closeFxModal,
                 saveFxRate,
+                syncFxRate,
                 setCycleStartDay,
                 exportJSON,
                 exportCSV,

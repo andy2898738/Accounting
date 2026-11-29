@@ -134,8 +134,9 @@
                     <!-- 含股票總資產加總列 -->
                     <div class="mt-3 bg-[#FAF8F5] dark:bg-[#1F1D1A] rounded-xl p-3 border border-[#E3DDD0] dark:border-[#38342F] flex items-center justify-between">
                         <div>
-                            <div class="text-[11px] text-[#7A7064] dark:text-[#A3998B]">含股票總資產合計 (流動資金＋股票含息)</div>
+                            <div class="text-[11px] text-[#7A7064] dark:text-[#A3998B]">總淨值 (流動資金＋股票市值)</div>
                             <div id="summary-grand-total" class="text-lg font-semibold text-[#7F1D1D] dark:text-[#E07A7A] tabular-nums mt-0.5">NT$ 0</div>
+                            <div id="summary-stock-note" class="text-[10px] text-[#8C8275] mt-0.5"></div>
                         </div>
                         <button type="button" onclick="window.app.switchTab('stocks')" class="text-xs bg-[#5C5346] hover:bg-[#4A4238] dark:bg-[#7F1D1D] text-[#FAF8F5] font-semibold px-3 py-1.5 rounded-lg transition active:scale-95">
                             查看持股 <i class="fa-solid fa-arrow-right text-[10px] ml-0.5"></i>
@@ -281,6 +282,14 @@
 
             <!-- ================= 分頁 3：資產趨勢 ================= -->
             <section id="tab-trends" class="hidden space-y-4">
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card">
+                    <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] mb-0.5">近 6 個月總淨值（現金＋股票）</h3>
+                    <p class="text-[11px] text-[#8C8275] mb-3">堆疊顯示流動資金與股票市值；股票取各月快照，無快照月份僅計現金</p>
+                    <div class="relative w-full" style="height: 220px;">
+                        <canvas id="net-worth-chart"></canvas>
+                    </div>
+                </div>
+
                 <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card">
                     <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] mb-0.5">近 6 個月淨流動資金變化</h3>
                     <p class="text-[11px] text-[#8C8275] mb-3">每月盤點總資金趨勢追蹤</p>
@@ -729,6 +738,7 @@
             let cashTrendChartInstance = null;
             let cashDiffChartInstance = null;
             let allocationChartInstance = null;
+            let netWorthChartInstance = null;
 
             function loadState() {
                 try {
@@ -816,6 +826,7 @@
                 const startStr = String(startDay).padStart(2, '0');
                 const endStr = String(endDay).padStart(2, '0');
 
+                // 週期：起始日 ～ 當月月底；說明文字
                 const monthLabel = document.getElementById('current-month-label');
                 const cycleSub = document.getElementById('current-cycle-sub');
                 const cycleBadge = document.getElementById('cycle-period-badge');
@@ -901,13 +912,41 @@
                 return hasAny ? total : null;
             }
 
+            // 取得指定月份的股票市值（不含息，避免股息重複計入）
+            // 當月/未來月 → 即時持股市值；歷史月份 → 該月最後一筆快照；無快照 → null
+            function getRealCycleMonthKey() {
+                const t = new Date();
+                let y = t.getFullYear(), m = t.getMonth() + 1;
+                if (t.getDate() < (Number(state.cycleStartDay) || 1)) { m -= 1; if (m < 1) { m = 12; y -= 1; } }
+                return getMonthKey(y, m);
+            }
+
+            function getStockValueForMonth(mk) {
+                if (mk >= getRealCycleMonthKey()) {
+                    return { value: calcPortfolioTotals().totalMarketTwd, source: 'live' };
+                }
+                const snaps = (state.snapshots || []).filter(sn => (sn.date || '').startsWith(mk));
+                if (snaps.length) {
+                    return { value: Number(snaps[snaps.length - 1].marketTwd) || 0, source: 'snapshot' };
+                }
+                return { value: null, source: 'none' };
+            }
+
             function renderSummary() {
                 const mk = getMonthKey();
                 const prevMk = getPrevMonthKey();
                 const netCash = calcMonthNetCash(mk);
                 const prevNetCash = calcMonthNetCash(prevMk);
-                const stockTotals = calcPortfolioTotals();
-                const grandTotal = (netCash || 0) + stockTotals.totalWithDivTwd;
+                const stockInfo = getStockValueForMonth(mk);
+                const grandTotal = (netCash || 0) + (stockInfo.value || 0);
+                const noteEl = document.getElementById('summary-stock-note');
+                if (noteEl) {
+                    noteEl.textContent = stockInfo.source === 'live'
+                        ? `股票市值 ${formatTWD(stockInfo.value)}（即時持股，不含已領股息）`
+                        : stockInfo.source === 'snapshot'
+                            ? `股票市值 ${formatTWD(stockInfo.value)}（取自該月快照）`
+                            : '該月無股票快照，僅計入流動資金';
+                }
 
                 const netCashEl = document.getElementById('summary-net-cash');
                 const diffEl = document.getElementById('summary-monthly-diff');
@@ -1815,6 +1854,40 @@
                 const monthKeys = getRecentMonthKeys(6);
                 const cashSeries = monthKeys.map(mk => calcMonthNetCash(mk));
 
+                // 0. 近 6 個月總淨值（現金＋股票市值）堆疊圖
+                const nwCanvas = document.getElementById('net-worth-chart');
+                if (nwCanvas) {
+                    if (netWorthChartInstance) netWorthChartInstance.destroy();
+                    const stockSeries = monthKeys.map(mk => getStockValueForMonth(mk).value);
+                    netWorthChartInstance = new Chart(nwCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: monthKeys,
+                            datasets: [
+                                { label: '流動資金', data: cashSeries, backgroundColor: 'rgba(91, 112, 82, 0.8)', borderRadius: 4 },
+                                { label: '股票市值', data: stockSeries, backgroundColor: 'rgba(127, 29, 29, 0.8)', borderRadius: 4 }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { labels: { color: textColor, font: { size: 11 } } },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (ctx) => `${ctx.dataset.label}: NT$ ${Math.round(ctx.parsed.y || 0).toLocaleString('zh-TW')}`,
+                                        footer: (items) => `合計: NT$ ${Math.round(items.reduce((a, i) => a + (i.parsed.y || 0), 0)).toLocaleString('zh-TW')}`
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: { stacked: true, grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
+                                y: { stacked: true, grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 }, callback: v => Number(v).toLocaleString('zh-TW') } }
+                            }
+                        }
+                    });
+                }
+
                 // 1. 近 6 個月淨流動資金變化
                 const cashCanvas = document.getElementById('monthly-cash-trend-chart');
                 if (cashCanvas) {
@@ -1825,7 +1898,7 @@
                             labels: monthKeys,
                             datasets: [{
                                 label: '淨流動資金 (NT$)',
-                                data: cashSeries.map(v => v ?? 0),
+                                data: cashSeries,
                                 backgroundColor: 'rgba(91, 112, 82, 0.75)',
                                 borderRadius: 8
                             }]
@@ -1894,12 +1967,13 @@
                     if (allocationChartInstance) allocationChartInstance.destroy();
                     const mk = getMonthKey();
                     const netCash = Math.max(0, calcMonthNetCash(mk) || 0);
-                    const stockVal = Math.max(0, Math.round(calcPortfolioTotals().totalWithDivTwd));
+                    const sv = getStockValueForMonth(mk).value;
+                    const stockVal = Math.max(0, Math.round(sv || 0));
 
                     allocationChartInstance = new Chart(allocCanvas, {
                         type: 'doughnut',
                         data: {
-                            labels: ['銀行淨流動資金', '股票含息總資產'],
+                            labels: ['銀行淨流動資金', '股票市值'],
                             datasets: [{
                                 data: (netCash === 0 && stockVal === 0) ? [1, 0] : [netCash, stockVal],
                                 backgroundColor: ['#5B7052', '#7F1D1D'],

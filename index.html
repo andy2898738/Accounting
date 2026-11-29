@@ -2,10 +2,11 @@
 <html lang="zh-TW" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>你記帳嗎?</title>
     <!-- PWA / 手機加入主畫面支援 -->
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="#F7F5F0">
     <link rel="manifest" href="manifest.json">
@@ -52,8 +53,11 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
-        .pt-safe { padding-top: env(safe-area-inset-top, 12px); }
+        .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
+        .pt-safe { padding-top: calc(env(safe-area-inset-top, 0px) + 12px) !important; }
+        /* 橫向時避開瀏海 / 圓角（左右安全區） */
+        body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+        #toast-box { top: calc(env(safe-area-inset-top, 0px) + 64px); }
         .muji-card {
             box-shadow: 0 2px 10px -2px rgba(92, 83, 70, 0.06);
         }
@@ -439,6 +443,15 @@
                     </div>
                 </div>
 
+                <!-- 自動還原點 -->
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
+                    <div>
+                        <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">每日自動還原點（本機）</h3>
+                        <p class="text-[11px] text-[#8C8275] mt-0.5">每天開啟 App 自動留存一份，保留 14 天；可救回誤刪／誤清空。換手機或清除瀏覽器資料時無效，請仍保留月底備份檔。</p>
+                    </div>
+                    <div id="restore-points-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                </div>
+
                 <!-- 範例資料與重置 -->
                 <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
                     <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">手帳資料管理</h3>
@@ -683,7 +696,7 @@
     </div>
 
     <!-- 輕量提示吐司 (Toast) -->
-    <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-box" class="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
         <div id="toast-message" class="bg-[#3E3A36]/95 dark:bg-[#FAF8F5]/95 text-[#FAF8F5] dark:text-[#2C2926] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
     </div>
 
@@ -706,6 +719,7 @@
 
             let state = {
                 theme: 'light',
+                themeMode: 'auto',
                 usdTwdRate: 32.50,
                 cycleStartDay: 1,
                 accounts: [
@@ -752,6 +766,56 @@
             let cashDiffChartInstance = null;
             let allocationChartInstance = null;
             let netWorthChartInstance = null;
+
+            // ===== IndexedDB 小工具：保存資料夾授權控制代碼與自動還原點 =====
+            function idb() {
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open('jizhang_db', 1);
+                    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+            async function idbSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+            async function idbGet(k) { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+            async function idbDel(k) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+            async function idbKeys() { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+
+            // 每日自動還原點（本機，不需手勢，保留最近 14 天）：防止誤刪／誤清空；換手機或清除瀏覽器資料時無法保護，仍需月底備份
+            async function saveRestorePoint() {
+                try {
+                    if (!(Object.keys(state.balances).length || state.stocks.length)) return;
+                    const day = new Date().toISOString().slice(0, 10);
+                    await idbSet('rp:' + day, JSON.stringify(state));
+                    const keys = (await idbKeys()).filter(k => String(k).startsWith('rp:')).sort();
+                    for (const k of keys.slice(0, Math.max(0, keys.length - 14))) await idbDel(k);
+                } catch (e) { console.warn('還原點建立失敗', e); }
+            }
+
+            async function renderRestorePoints() {
+                const el = document.getElementById('restore-points-list');
+                if (!el) return;
+                try {
+                    const keys = (await idbKeys()).filter(k => String(k).startsWith('rp:')).sort().reverse();
+                    el.innerHTML = keys.length ? keys.map(k => {
+                        const d = String(k).slice(3);
+                        return `<div class="flex items-center justify-between bg-[#F2EFE8] dark:bg-[#1B1916] px-3 py-2 rounded-xl text-xs"><span class="font-semibold text-[#5C5346] dark:text-[#D6CFC5] tabular-nums">${d}</span><button type="button" onclick="window.app.restoreFromPoint('${d}')" class="text-[#7F1D1D] dark:text-[#D97777] font-semibold">還原</button></div>`;
+                    }).join('') : '<div class="text-[11px] text-[#8C8275] py-2 text-center">尚無還原點（有資料後開啟 App 即自動建立）</div>';
+                } catch (e) { el.innerHTML = '<div class="text-[11px] text-[#8C8275] py-2 text-center">此瀏覽器不支援本機還原點</div>'; }
+            }
+
+            async function restoreFromPoint(day) {
+                if (!window.confirm(`確定還原到 ${day} 的資料？目前資料將被取代（建議先匯出備份）。`)) return;
+                try {
+                    const parsed = JSON.parse(await idbGet('rp:' + day));
+                    state = { ...state, ...parsed, autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) } };
+                    saveState();
+                    applyTheme();
+                    populateCycleStartDayOptions();
+                    renderAccountsTab();
+                    showToast(`已還原至 ${day}`);
+                } catch (e) { showToast('還原失敗'); }
+            }
 
             function loadState() {
                 try {
@@ -863,24 +927,37 @@
                 renderAccountsTab();
             }
 
+            // 深淺色：auto＝依現實時間（08:00~18:00 白天，其餘夜晚）；也可手動固定淺色/深色
+            function isDarkNow() {
+                const mode = state.themeMode || 'auto';
+                if (mode === 'light') return false;
+                if (mode === 'dark') return true;
+                const h = new Date().getHours();
+                return !(h >= 8 && h < 18);
+            }
+
             function applyTheme() {
                 const html = document.documentElement;
                 const icon = document.getElementById('theme-icon');
-                if (state.theme === 'dark') {
-                    html.classList.add('dark');
-                    if (icon) icon.className = 'fa-solid fa-sun text-sm';
-                } else {
-                    html.classList.remove('dark');
-                    if (icon) icon.className = 'fa-solid fa-moon text-sm';
+                const dark = isDarkNow();
+                html.classList.toggle('dark', dark);
+                const meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute('content', dark ? '#1E1C1A' : '#F7F5F0');
+                const mode = state.themeMode || 'auto';
+                if (icon) {
+                    icon.className = (mode === 'auto' ? 'fa-solid fa-circle-half-stroke' : (dark ? 'fa-solid fa-sun' : 'fa-solid fa-moon')) + ' text-sm';
                 }
+                if (activeTab === 'stocks') renderSnapshotChart();
+                if (activeTab === 'trends') renderTrendCharts();
             }
 
             function toggleTheme() {
-                state.theme = state.theme === 'dark' ? 'light' : 'dark';
+                const order = ['auto', 'light', 'dark'];
+                const next = order[(order.indexOf(state.themeMode || 'auto') + 1) % order.length];
+                state.themeMode = next;
                 saveState();
                 applyTheme();
-                if (activeTab === 'stocks') renderSnapshotChart();
-                if (activeTab === 'trends') renderTrendCharts();
+                showToast(next === 'auto' ? '深淺色：依時間自動（08:00~18:00 為白天）' : next === 'light' ? '深淺色：固定淺色' : '深淺色：固定深色');
             }
 
             function switchTab(tab) {
@@ -910,6 +987,7 @@
                 if (tab === 'settings') {
                     updateAutoBackupUI();
                     updateCycleSettingPreview();
+                    renderRestorePoints();
                 }
             }
 
@@ -1779,7 +1857,7 @@
                     overlay.classList.toggle('hidden', list.length > 0);
                 }
 
-                const isDark = state.theme === 'dark';
+                const isDark = isDarkNow();
                 const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(92,83,70,0.1)';
                 const textColor = isDark ? '#A3998B' : '#7A7064';
 
@@ -1895,7 +1973,7 @@
             }
 
             function renderTrendCharts() {
-                const isDark = state.theme === 'dark';
+                const isDark = isDarkNow();
                 const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(92,83,70,0.1)';
                 const textColor = isDark ? '#A3998B' : '#7A7064';
 
@@ -2181,6 +2259,7 @@
                 try {
                     const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
                     fixedDirectoryHandle = handle;
+                    idbSet('dirHandle', handle).catch(() => {});
                     state.autoBackup.pathMode = 'directory';
                     state.autoBackup.fixedDirName = handle.name || '已指定資料夾';
                     saveState();
@@ -2264,6 +2343,10 @@
                 let saved = false;
                 if (mode === 'directory' && fixedDirectoryHandle) {
                     try {
+                        // 重開 App 後需重新授權（必須由點擊觸發，備份橫幅按鈕即屬此類）
+                        if (fixedDirectoryHandle.queryPermission && (await fixedDirectoryHandle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+                            if ((await fixedDirectoryHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('未授權');
+                        }
                         const fileHandle = await fixedDirectoryHandle.getFileHandle(filename, { create: true });
                         const writable = await fileHandle.createWritable();
                         await writable.write(blob);
@@ -2313,7 +2396,10 @@
                 if (state.autoBackup?.enabled) {
                     const t = new Date();
                     const ym0 = getMonthKey(t.getFullYear(), t.getMonth() + 1);
-                    need = t.getDate() >= getDaysInMonth(t.getFullYear(), t.getMonth() + 1) - 2 && state.autoBackup.lastBackupMonth !== ym0;
+                    const inEndWindow = t.getDate() >= getDaysInMonth(t.getFullYear(), t.getMonth() + 1) - 2 && state.autoBackup.lastBackupMonth !== ym0;
+                    const pm = t.getMonth() === 0 ? getMonthKey(t.getFullYear() - 1, 12) : getMonthKey(t.getFullYear(), t.getMonth());
+                    const missedLast = t.getDate() <= 5 && state.autoBackup.lastBackupMonth !== pm && state.autoBackup.lastBackupMonth !== ym0 && !!state.autoBackup.lastBackupMonth;
+                    need = inEndWindow || missedLast;
                 }
                 if (banner) banner.classList.toggle('hidden', !need);
             }
@@ -2384,6 +2470,15 @@
                 showToast('已清空所有手帳資料');
             }
 
+            // 瀏覽器（非主畫面 App）模式下，首次點擊時嘗試進入全螢幕（需使用者手勢；iPhone Safari 不支援，請加入主畫面）
+            function tryEnterFullscreen() {
+                const standalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone;
+                if (standalone || document.fullscreenElement) return;
+                const el = document.documentElement;
+                const req = el.requestFullscreen || el.webkitRequestFullscreen;
+                if (req) { try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch (e) {} }
+            }
+
             function registerServiceWorker() {
                 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
                     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2392,9 +2487,15 @@
 
             function init() {
                 document.addEventListener('keydown', handleCalcKey);
+                setInterval(() => { if ((state.themeMode || 'auto') === 'auto') { const was = document.documentElement.classList.contains('dark'); if (was !== isDarkNow()) applyTheme(); } }, 60000);
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(); });
+                document.addEventListener('touchend', tryEnterFullscreen, { once: true, passive: true });
+                document.addEventListener('click', tryEnterFullscreen, { once: true });
                 registerServiceWorker();
                 loadState();
                 applyTheme();
+                saveRestorePoint();
+                idbGet('dirHandle').then(h => { if (h) fixedDirectoryHandle = h; }).catch(() => {});
                 applyCycleDefaultMonth();
                 populateCycleStartDayOptions();
                 renderAccountsTab();
@@ -2416,6 +2517,7 @@
                 editCurrentDrawerAccount,
                 calcInput,
                 clearAccountBalance,
+                restoreFromPoint,
                 calcBackspace,
                 calcClear,
                 calcOp,

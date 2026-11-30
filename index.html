@@ -115,12 +115,6 @@
                 <button type="button" onclick="window.app.syncNow(true)" class="shrink-0 text-xs font-semibold bg-[#2F4F7F] text-white px-3 py-1.5 rounded-lg active:scale-95">重新連線</button>
             </div>
 
-            <!-- 月底備份提醒橫幅（需使用者點擊才可喚起分享/儲存） -->
-            <div id="backup-banner" class="hidden flex items-center justify-between gap-3 bg-[#FBF3E4] dark:bg-[#2E281E] border border-[#E3D5B8] dark:border-[#4A3F2B] rounded-2xl p-3">
-                <div class="text-xs text-[#7A5A22] dark:text-[#D9A760] font-semibold">📅 本月尚未備份，點右側一鍵備份</div>
-                <button type="button" onclick="window.app.triggerBackupNow(false)" class="shrink-0 text-xs font-semibold bg-[#7F1D1D] text-[#FAF8F5] px-3 py-1.5 rounded-lg active:scale-95">立即備份</button>
-            </div>
-
             <!-- ================= 分頁 1：帳戶盤點（日常總額） ================= -->
             <section id="tab-accounts" class="space-y-4">
                 <!-- 本月淨流動資金與跨頁總資產總覽卡 -->
@@ -340,7 +334,52 @@
 
             <!-- ================= 分頁 4：管理備份 ================= -->
             <section id="tab-settings" class="hidden space-y-4">
-                <!-- 每月計算起始日設定（結算日固定月底） -->
+                <!-- 1. Google Drive 同步（主力雲端備份） -->
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] flex items-center gap-1.5"><i class="fa-brands fa-google-drive text-[#5B7052]"></i> Google Drive 雲端同步</h3>
+                            <p id="drive-status-text" class="text-[11px] text-[#8C8275] mt-0.5">尚未連線</p>
+                        </div>
+                        <button type="button" id="btn-drive-toggle" onclick="window.app.toggleDriveSync()" class="px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 bg-[#5C5346] text-[#FAF8F5]">連線</button>
+                    </div>
+                    <p class="text-[10px] text-[#8C8275] leading-relaxed">資料存放在您自己 Google Drive 的 App 專用隱藏資料夾，只有本 App 能讀寫。變動後約 5 秒自動上傳；換手機登入同一帳號即可還原。授權約每小時過期，過期時首頁會出現「重新連線」提示。</p>
+                    <button type="button" id="btn-drive-sync-now" onclick="window.app.syncNow(true)" class="hidden w-full py-2.5 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold border border-[#DCD5C7] dark:border-[#453F39]"><i class="fa-solid fa-rotate mr-1"></i> 立即同步</button>
+                </div>
+
+                <!-- 2. 手動匯出與資料還原 -->
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-3">
+                    <div>
+                        <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">手動備份與報表匯出</h3>
+                        <p class="text-[11px] text-[#8C8275] mt-0.5">可隨時下載離線備份檔 (JSON) 或匯出完整 Excel 報表 (CSV)</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="window.app.exportJSON()" class="flex items-center justify-center gap-1.5 bg-[#5C5346] hover:bg-[#4A4238] text-[#FAF8F5] text-xs font-semibold py-3 rounded-xl transition active:scale-95">
+                            <i class="fa-solid fa-download"></i> 匯出完整備份 (JSON)
+                        </button>
+                        <button type="button" onclick="window.app.exportCSV()" class="flex items-center justify-center gap-1.5 bg-[#EFECE6] dark:bg-[#322E2A] hover:bg-[#E5E0D8] text-[#3E3A36] dark:text-[#EAE5DC] border border-[#DCD5C7] dark:border-[#453F39] text-xs font-semibold py-3 rounded-xl transition active:scale-95">
+                            <i class="fa-solid fa-file-csv"></i> 匯出 Excel 報表 (CSV)
+                        </button>
+                    </div>
+
+                    <label class="w-full flex items-center justify-center gap-2 bg-[#F4F1EA] dark:bg-[#1E1C19] hover:bg-[#EAE5DC] text-[#5C5346] dark:text-[#D6CFC5] text-xs font-semibold py-3 rounded-xl cursor-pointer transition border border-[#DFD8CA] dark:border-[#38332E]">
+                        <i class="fa-solid fa-upload text-[#7F1D1D] dark:text-[#D97777]"></i>
+                        <span>從備份檔還原資料 (JSON)</span>
+                        <input type="file" accept=".json" onchange="window.app.importJSON(event)" class="hidden">
+                    </label>
+                </div>
+
+                <!-- 3. 每日自動還原點（本機防誤刪） -->
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
+                    <div>
+                        <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">每日自動還原點（本機）</h3>
+                        <p class="text-[11px] text-[#8C8275] mt-0.5">每天開啟 App 自動於本機留存一份（保留近 14 天），可快速救回誤刪或誤清空的資料。</p>
+                    </div>
+                    <div id="restore-points-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                </div>
+
+                <!-- 4. 每月計算起始日設定（結算日固定月底） -->
                 <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-3">
                     <div class="flex items-center justify-between gap-3">
                         <div>
@@ -371,108 +410,7 @@
                     </p>
                 </div>
 
-                <!-- 手動匯出與還原 -->
-                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-3">
-                    <div>
-                        <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">手動備份與資料還原</h3>
-                        <p class="text-[11px] text-[#8C8275] mt-0.5">所有資料皆安全儲存於您的手機本機，不會上傳至外部伺服器</p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button type="button" onclick="window.app.exportJSON()" class="flex items-center justify-center gap-1.5 bg-[#5C5346] hover:bg-[#4A4238] text-[#FAF8F5] text-xs font-semibold py-3 rounded-xl transition active:scale-95">
-                            <i class="fa-solid fa-download"></i> 匯出完整備份 (JSON)
-                        </button>
-                        <button type="button" onclick="window.app.exportCSV()" class="flex items-center justify-center gap-1.5 bg-[#EFECE6] dark:bg-[#322E2A] hover:bg-[#E5E0D8] text-[#3E3A36] dark:text-[#EAE5DC] border border-[#DCD5C7] dark:border-[#453F39] text-xs font-semibold py-3 rounded-xl transition active:scale-95">
-                            <i class="fa-solid fa-file-csv"></i> 匯出 Excel 報表 (CSV)
-                        </button>
-                    </div>
-
-                    <label class="w-full flex items-center justify-center gap-2 bg-[#F4F1EA] dark:bg-[#1E1C19] hover:bg-[#EAE5DC] text-[#5C5346] dark:text-[#D6CFC5] text-xs font-semibold py-3 rounded-xl cursor-pointer transition border border-[#DFD8CA] dark:border-[#38332E]">
-                        <i class="fa-solid fa-upload text-[#7F1D1D] dark:text-[#D97777]"></i>
-                        <span>從備份檔還原資料 (JSON)</span>
-                        <input type="file" accept=".json" onchange="window.app.importJSON(event)" class="hidden">
-                    </label>
-                </div>
-
-                <!-- 自動備份（每月底更新一次）與儲存路徑設定 -->
-                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-3.5">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] flex items-center gap-1.5">
-                                <i class="fa-solid fa-clock-rotate-left text-[#5B7052]"></i>
-                                自動備份（每月底更新一次）
-                            </h3>
-                            <p id="auto-backup-status-text" class="text-[11px] text-[#8C8275] mt-0.5">上次自動備份：尚未執行</p>
-                        </div>
-                        <button type="button" id="btn-toggle-autobackup" onclick="window.app.toggleAutoBackup()" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5]">
-                            已關閉
-                        </button>
-                    </div>
-
-                    <!-- 自動備份儲存路徑選擇 -->
-                    <div class="pt-3 border-t border-[#EAE4D9] dark:border-[#36312C] space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-[#3E3A36] dark:text-[#EAE5DC]">自動備份儲存路徑</span>
-                            <span id="backup-path-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5]">手機自選雲端/資料夾</span>
-                        </div>
-                        <p id="backup-path-desc" class="text-[11px] text-[#7A7064] dark:text-[#A3998B] leading-relaxed">
-                            月底觸發時喚起手機系統選單，可自選存入 iCloud、Google 雲端硬碟或手機任意資料夾。
-                        </p>
-                        <div class="grid grid-cols-1 gap-2 pt-1">
-                            <button type="button" onclick="window.app.setBackupPathMode('share')" id="path-opt-share" class="text-left p-2.5 rounded-xl border border-[#5C5346] bg-[#EFECE4]/70 dark:bg-[#2F2B27] transition flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-semibold text-[#2C2926] dark:text-[#F3EFEA]">☁️ 手機自選雲端 / 檔案資料夾（推薦）</div>
-                                    <div class="text-[10px] text-[#7A7064] dark:text-[#A3998B]">支援 iPhone 與 Android 自選 iCloud / Google Drive / 檔案目錄</div>
-                                </div>
-                                <i class="fa-solid fa-circle-check text-[#5B7052] text-sm"></i>
-                            </button>
-
-                            <button type="button" onclick="window.app.pickFixedDirectory()" id="path-opt-directory" class="text-left p-2.5 rounded-xl border border-[#E0DAD0] dark:border-[#38332E] hover:bg-[#F4F1EA] transition flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-semibold text-[#2C2926] dark:text-[#F3EFEA]">📁 指定本機固定資料夾</div>
-                                    <div id="fixed-dir-name" class="text-[10px] text-[#7A7064] dark:text-[#A3998B]">點擊挑選本機資料夾（Android Chrome / 電腦版適用）</div>
-                                </div>
-                                <i class="fa-solid fa-folder-open text-[#8C8275] text-sm"></i>
-                            </button>
-
-                            <button type="button" onclick="window.app.setBackupPathMode('download')" id="path-opt-download" class="text-left p-2.5 rounded-xl border border-[#E0DAD0] dark:border-[#38332E] hover:bg-[#F4F1EA] transition flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-semibold text-[#2C2926] dark:text-[#F3EFEA]">📥 瀏覽器預設下載資料夾 (Downloads)</div>
-                                    <div class="text-[10px] text-[#7A7064] dark:text-[#A3998B]">直接下載至裝置預設下載路徑</div>
-                                </div>
-                                <i class="fa-solid fa-download text-[#8C8275] text-sm"></i>
-                            </button>
-                        </div>
-
-                        <button type="button" onclick="window.app.triggerBackupNow(true)" class="w-full mt-1 bg-[#EFECE6] dark:bg-[#322E2A] hover:bg-[#E5E0D8] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold py-2.5 rounded-xl border border-[#DCD5C7] dark:border-[#453F39] transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-paper-plane text-[#5B7052]"></i> 立即測試自動備份儲存路徑
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Google Drive 同步 -->
-                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] flex items-center gap-1.5"><i class="fa-brands fa-google-drive text-[#5B7052]"></i> Google Drive 雲端同步</h3>
-                            <p id="drive-status-text" class="text-[11px] text-[#8C8275] mt-0.5">尚未連線</p>
-                        </div>
-                        <button type="button" id="btn-drive-toggle" onclick="window.app.toggleDriveSync()" class="px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 bg-[#5C5346] text-[#FAF8F5]">連線</button>
-                    </div>
-                    <p class="text-[10px] text-[#8C8275] leading-relaxed">資料存放在你 Google Drive 的 App 專用隱藏資料夾，只有本 App 能讀寫。變動後約 5 秒自動上傳；換手機登入同一帳號即可還原。授權約每小時過期，過期時首頁會出現「重新連線」提示。</p>
-                    <button type="button" id="btn-drive-sync-now" onclick="window.app.syncNow(true)" class="hidden w-full py-2.5 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold border border-[#DCD5C7] dark:border-[#453F39]"><i class="fa-solid fa-rotate mr-1"></i> 立即同步</button>
-                </div>
-
-                <!-- 自動還原點 -->
-                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
-                    <div>
-                        <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">每日自動還原點（本機）</h3>
-                        <p class="text-[11px] text-[#8C8275] mt-0.5">每天開啟 App 自動留存一份，保留 14 天；可救回誤刪／誤清空。換手機或清除瀏覽器資料時無效，請仍保留月底備份檔。</p>
-                    </div>
-                    <div id="restore-points-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
-                </div>
-
-                <!-- 範例資料與重置 -->
+                <!-- 5. 範例資料與重置 -->
                 <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
                     <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA]">手帳資料管理</h3>
                     <div class="grid grid-cols-2 gap-2.5">
@@ -756,14 +694,7 @@
                 balances: {},
                 memos: {},
                 stocks: [],
-                snapshots: [],
-                autoBackup: {
-                    enabled: false,
-                    lastBackupMonth: '',
-                    lastBackupTime: '',
-                    pathMode: 'share',
-                    fixedDirName: ''
-                }
+                snapshots: []
             };
 
             let activeTab = 'accounts';
@@ -773,7 +704,6 @@
             let selectedAccType = 'asset';
             let editingStockId = null;
             let snapshotRange = 6;
-            let fixedDirectoryHandle = null;
             let modalPriceDate = '';
 
             // 報價快取（避免短時間重複查詢等待）
@@ -792,7 +722,7 @@
             let allocationChartInstance = null;
             let netWorthChartInstance = null;
 
-            // ===== IndexedDB 小工具：保存資料夾授權控制代碼與自動還原點 =====
+            // ===== IndexedDB 小工具：保存本機每日自動還原點 =====
             function idb() {
                 return new Promise((resolve, reject) => {
                     const req = indexedDB.open('jizhang_db', 1);
@@ -806,7 +736,7 @@
             async function idbDel(k) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
             async function idbKeys() { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 
-            // 每日自動還原點（本機，不需手勢，保留最近 14 天）：防止誤刪／誤清空；換手機或清除瀏覽器資料時無法保護，仍需月底備份
+            // 每日自動還原點（本機，不需手勢，保留最近 14 天）：防止誤刪／誤清空
             async function saveRestorePoint() {
                 try {
                     if (!(Object.keys(state.balances).length || state.stocks.length)) return;
@@ -833,8 +763,8 @@
                 if (!window.confirm(`確定還原到 ${day} 的資料？目前資料將被取代（建議先匯出備份）。`)) return;
                 try {
                     const parsed = JSON.parse(await idbGet('rp:' + day));
-                    state = { ...state, ...parsed, autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
-                            driveSync: state.driveSync };
+                    const { autoBackup: _legacy, ...cleanParsed } = parsed || {};
+                    state = { ...state, ...cleanParsed, driveSync: state.driveSync };
                     saveState();
                     applyTheme();
                     populateCycleStartDayOptions();
@@ -848,11 +778,11 @@
                     const raw = localStorage.getItem(STORAGE_KEY);
                     if (raw) {
                         const parsed = JSON.parse(raw);
+                        const { autoBackup: _legacy, ...cleanParsed } = parsed || {};
                         state = {
                             ...state,
-                            ...parsed,
-                            autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
-                            driveSync: { ...state.driveSync, ...(parsed.driveSync || {}) }
+                            ...cleanParsed,
+                            driveSync: { ...state.driveSync, ...(parsed?.driveSync || {}) }
                         };
                     }
                 } catch (e) {
@@ -1014,7 +944,6 @@
                     requestAnimationFrame(() => renderTrendCharts());
                 }
                 if (tab === 'settings') {
-                    updateAutoBackupUI();
                     updateCycleSettingPreview();
                     renderRestorePoints();
                     updateDriveUI();
@@ -2244,11 +2173,11 @@
                     try {
                         const parsed = JSON.parse(e.target.result);
                         if (parsed && Array.isArray(parsed.accounts)) {
+                            const { autoBackup: _legacy, ...cleanParsed } = parsed;
                             state = {
                                 ...state,
-                                ...parsed,
-                                autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
-                            driveSync: state.driveSync
+                                ...cleanParsed,
+                                driveSync: state.driveSync
                             };
                             saveState();
                             applyTheme();
@@ -2264,175 +2193,6 @@
                 };
                 reader.readAsText(file);
                 event.target.value = '';
-            }
-
-            // ================= 自動備份與儲存路徑 =================
-            function toggleAutoBackup() {
-                state.autoBackup.enabled = !state.autoBackup.enabled;
-                saveState();
-                updateAutoBackupUI();
-                showToast(state.autoBackup.enabled ? '已開啟每月底自動備份' : '已關閉自動備份');
-                checkAndRunMonthEndAutoBackup();
-            }
-
-            function setBackupPathMode(mode) {
-                state.autoBackup.pathMode = mode;
-                saveState();
-                updateAutoBackupUI();
-                showToast('已更新自動備份儲存方式');
-            }
-
-            async function pickFixedDirectory() {
-                if (!window.showDirectoryPicker) {
-                    showToast('此瀏覽器不支援鎖定本機資料夾，建議改用「手機自選雲端/資料夾」');
-                    return;
-                }
-                try {
-                    const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
-                    fixedDirectoryHandle = handle;
-                    idbSet('dirHandle', handle).catch(() => {});
-                    state.autoBackup.pathMode = 'directory';
-                    state.autoBackup.fixedDirName = handle.name || '已指定資料夾';
-                    saveState();
-                    updateAutoBackupUI();
-                    showToast(`已指定資料夾：${state.autoBackup.fixedDirName}`);
-                } catch (e) {
-                    if (e.name !== 'AbortError') {
-                        showToast('未完成資料夾選取');
-                    }
-                }
-            }
-
-            function updateAutoBackupUI() {
-                const btn = document.getElementById('btn-toggle-autobackup');
-                const statusText = document.getElementById('auto-backup-status-text');
-                const badge = document.getElementById('backup-path-badge');
-                const desc = document.getElementById('backup-path-desc');
-                const dirNameEl = document.getElementById('fixed-dir-name');
-
-                if (btn) {
-                    if (state.autoBackup.enabled) {
-                        btn.textContent = '已開啟 ✓';
-                        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 bg-[#5B7052] text-[#FAF8F5]';
-                    } else {
-                        btn.textContent = '已關閉';
-                        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5]';
-                    }
-                }
-
-                if (statusText) {
-                    statusText.textContent = state.autoBackup.lastBackupTime
-                        ? `上次自動備份：${state.autoBackup.lastBackupMonth}（${state.autoBackup.lastBackupTime}）`
-                        : '上次自動備份：尚未執行（每月最後 3 天自動觸發）';
-                }
-
-                const mode = state.autoBackup.pathMode || 'share';
-                if (dirNameEl && state.autoBackup.fixedDirName) {
-                    dirNameEl.textContent = `目前鎖定資料夾：${state.autoBackup.fixedDirName}`;
-                }
-
-                const modes = {
-                    share: {
-                        badge: '手機自選雲端/資料夾',
-                        desc: '月底觸發時喚起手機系統選單，可自選存入 iCloud、Google 雲端硬碟或手機任意資料夾。'
-                    },
-                    directory: {
-                        badge: '指定本機固定資料夾',
-                        desc: `將自動寫入本機指定資料夾（${state.autoBackup.fixedDirName || '尚未選取'}）。`
-                    },
-                    download: {
-                        badge: '瀏覽器預設下載',
-                        desc: '自動下載備份檔案至瀏覽器預設 Downloads 資料夾。'
-                    }
-                };
-
-                if (badge) badge.textContent = modes[mode]?.badge || modes.share.badge;
-                if (desc) desc.textContent = modes[mode]?.desc || modes.share.desc;
-
-                ['share', 'directory', 'download'].forEach(m => {
-                    const card = document.getElementById(`path-opt-${m}`);
-                    if (!card) return;
-                    const icon = card.querySelector('i');
-                    if (m === mode) {
-                        card.className = 'text-left p-2.5 rounded-xl border border-[#5C5346] bg-[#EFECE4]/70 dark:bg-[#2F2B27] transition flex items-center justify-between';
-                        if (icon) icon.classList.add('text-[#5B7052]');
-                    } else {
-                        card.className = 'text-left p-2.5 rounded-xl border border-[#E0DAD0] dark:border-[#38332E] hover:bg-[#F4F1EA] transition flex items-center justify-between';
-                        if (icon) icon.classList.remove('text-[#5B7052]');
-                    }
-                });
-            }
-
-            async function triggerBackupNow(isManualTest = false) {
-                const today = new Date();
-                const ym = getMonthKey(today.getFullYear(), today.getMonth() + 1);
-                const filename = `你記帳嗎_月底自動備份_${ym}.json`;
-                const jsonStr = JSON.stringify(state, null, 2);
-                const blob = new Blob([jsonStr], { type: 'application/json' });
-                const mode = state.autoBackup.pathMode || 'share';
-
-                let saved = false;
-                if (mode === 'directory' && fixedDirectoryHandle) {
-                    try {
-                        // 重開 App 後需重新授權（必須由點擊觸發，備份橫幅按鈕即屬此類）
-                        if (fixedDirectoryHandle.queryPermission && (await fixedDirectoryHandle.queryPermission({ mode: 'readwrite' })) !== 'granted') {
-                            if ((await fixedDirectoryHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('未授權');
-                        }
-                        const fileHandle = await fixedDirectoryHandle.getFileHandle(filename, { create: true });
-                        const writable = await fileHandle.createWritable();
-                        await writable.write(blob);
-                        await writable.close();
-                        saved = true;
-                        showToast(`已自動備份至資料夾：${state.autoBackup.fixedDirName}`);
-                    } catch (e) {
-                        console.warn('資料夾寫入失敗，退回下載模式:', e);
-                    }
-                } else if (mode === 'share' && navigator.canShare) {
-                    try {
-                        const file = new File([blob], filename, { type: 'application/json' });
-                        if (navigator.canShare({ files: [file] })) {
-                            await navigator.share({
-                                files: [file],
-                                title: '你記帳嗎? 月底自動備份',
-                                text: `${ym} 帳本備份檔案`
-                            });
-                            saved = true;
-                            showToast('已完成自動備份分享儲存');
-                        }
-                    } catch (e) {
-                        if (e.name === 'AbortError') return;
-                    }
-                }
-
-                if (!saved) {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = filename;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                    showToast(isManualTest ? '已下載測試備份檔案' : `已完成 ${ym} 月底自動備份`);
-                }
-
-                state.autoBackup.lastBackupMonth = ym;
-                state.autoBackup.lastBackupTime = new Date().toLocaleString('zh-TW', { hour12: false });
-                saveState();
-                updateAutoBackupUI();
-                checkAndRunMonthEndAutoBackup();
-            }
-
-            function checkAndRunMonthEndAutoBackup() {
-                const banner = document.getElementById('backup-banner');
-                let need = false;
-                if (state.autoBackup?.enabled) {
-                    const t = new Date();
-                    const ym0 = getMonthKey(t.getFullYear(), t.getMonth() + 1);
-                    const inEndWindow = t.getDate() >= getDaysInMonth(t.getFullYear(), t.getMonth() + 1) - 2 && state.autoBackup.lastBackupMonth !== ym0;
-                    const pm = t.getMonth() === 0 ? getMonthKey(t.getFullYear() - 1, 12) : getMonthKey(t.getFullYear(), t.getMonth());
-                    const missedLast = t.getDate() <= 5 && state.autoBackup.lastBackupMonth !== pm && state.autoBackup.lastBackupMonth !== ym0 && !!state.autoBackup.lastBackupMonth;
-                    need = inEndWindow || missedLast;
-                }
-                if (banner) banner.classList.toggle('hidden', !need);
             }
 
             // ================= 範例資料與清空 =================
@@ -2483,7 +2243,7 @@
             }
 
             function confirmClearAllData() {
-                localStorage.removeItem(STORAGE_KEY);
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
                 state.accounts = [
                     { id: 'acc_1', name: '主力銀行活存', type: 'asset', category: '日常活存' },
                     { id: 'acc_2', name: '高利數位帳戶', type: 'asset', category: '高利數位帳戶' },
@@ -2615,7 +2375,8 @@
             async function applyRemoteState(remote) {
                 try { await idbSet('rp:' + new Date().toISOString().slice(0, 10) + ' 同步前', JSON.stringify(state)); } catch (e) {}
                 const keepDrive = state.driveSync;
-                state = { ...state, ...remote, autoBackup: { ...state.autoBackup, ...(remote.autoBackup || {}) }, driveSync: keepDrive };
+                const { autoBackup: _legacy, ...cleanRemote } = remote || {};
+                state = { ...state, ...cleanRemote, driveSync: keepDrive };
                 state.driveSync.syncedLocalAt = state.updatedAt;
                 state.driveSync.syncedRemoteAt = state.updatedAt;
                 state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
@@ -2718,12 +2479,9 @@
                 saveRestorePoint();
                 updateDriveUI();
                 if (state.driveSync.enabled) setTimeout(() => syncNow(false), 1500);
-                idbGet('dirHandle').then(h => { if (h) fixedDirectoryHandle = h; }).catch(() => {});
                 applyCycleDefaultMonth();
                 populateCycleStartDayOptions();
                 renderAccountsTab();
-                updateAutoBackupUI();
-                checkAndRunMonthEndAutoBackup();
             }
 
             window.app = {
@@ -2771,10 +2529,6 @@
                 exportJSON,
                 exportCSV,
                 importJSON,
-                toggleAutoBackup,
-                setBackupPathMode,
-                pickFixedDirectory,
-                triggerBackupNow,
                 loadDemoData,
                 openClearConfirmModal,
                 closeClearConfirmModal,

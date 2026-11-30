@@ -1,5 +1,5 @@
 // 簡易離線快取：靜態資源 stale-while-revalidate；報價 / 匯率 API 一律走網路
-const CACHE = 'jizhang-v3';
+const CACHE = 'jizhang-v4';
 const NO_CACHE_HOSTS = ['api.finmindtrade.com', 'open.er-api.com', 'www.googleapis.com', 'accounts.google.com'];
 
 self.addEventListener('install', () => self.skipWaiting());

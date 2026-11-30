@@ -33,6 +33,7 @@
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Chart.js 圖表庫 -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
         html {
@@ -107,6 +108,12 @@
 
         <!-- 內容滾動區 -->
         <main class="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 no-scrollbar">
+
+            <!-- Google Drive 重新連線提示 -->
+            <div id="drive-banner" class="hidden flex items-center justify-between gap-3 bg-[#E8EEF7] dark:bg-[#1F2733] border border-[#C5D3E8] dark:border-[#33445C] rounded-2xl p-3">
+                <div class="text-xs text-[#2F4F7F] dark:text-[#8FB0DC] font-semibold">☁️ Google Drive 需要重新連線才能同步</div>
+                <button type="button" onclick="window.app.syncNow(true)" class="shrink-0 text-xs font-semibold bg-[#2F4F7F] text-white px-3 py-1.5 rounded-lg active:scale-95">重新連線</button>
+            </div>
 
             <!-- 月底備份提醒橫幅（需使用者點擊才可喚起分享/儲存） -->
             <div id="backup-banner" class="hidden flex items-center justify-between gap-3 bg-[#FBF3E4] dark:bg-[#2E281E] border border-[#E3D5B8] dark:border-[#4A3F2B] rounded-2xl p-3">
@@ -443,6 +450,19 @@
                     </div>
                 </div>
 
+                <!-- Google Drive 同步 -->
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] flex items-center gap-1.5"><i class="fa-brands fa-google-drive text-[#5B7052]"></i> Google Drive 雲端同步</h3>
+                            <p id="drive-status-text" class="text-[11px] text-[#8C8275] mt-0.5">尚未連線</p>
+                        </div>
+                        <button type="button" id="btn-drive-toggle" onclick="window.app.toggleDriveSync()" class="px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 bg-[#5C5346] text-[#FAF8F5]">連線</button>
+                    </div>
+                    <p class="text-[10px] text-[#8C8275] leading-relaxed">資料存放在你 Google Drive 的 App 專用隱藏資料夾，只有本 App 能讀寫。變動後約 5 秒自動上傳；換手機登入同一帳號即可還原。授權約每小時過期，過期時首頁會出現「重新連線」提示。</p>
+                    <button type="button" id="btn-drive-sync-now" onclick="window.app.syncNow(true)" class="hidden w-full py-2.5 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold border border-[#DCD5C7] dark:border-[#453F39]"><i class="fa-solid fa-rotate mr-1"></i> 立即同步</button>
+                </div>
+
                 <!-- 自動還原點 -->
                 <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
                     <div>
@@ -703,6 +723,9 @@
     <script>
         (function () {
             const STORAGE_KEY = 'ni_jizhang_ma_v1';
+            const GOOGLE_CLIENT_ID = '874327508866-rl14r7cfn09rgbj7a5v4trjuqgiedqgt.apps.googleusercontent.com';
+            const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+            const DRIVE_FILE_NAME = 'jizhang_backup.json';
 
             // 常用標的中文名稱（僅供預設名稱，不含價格）
             const FALLBACK_NAMES = {
@@ -720,6 +743,8 @@
             let state = {
                 theme: 'light',
                 themeMode: 'auto',
+                updatedAt: 0,
+                driveSync: { enabled: false, fileId: '', syncedLocalAt: 0, syncedRemoteAt: 0, lastSyncTime: '' },
                 usdTwdRate: 32.50,
                 cycleStartDay: 1,
                 accounts: [
@@ -808,7 +833,8 @@
                 if (!window.confirm(`確定還原到 ${day} 的資料？目前資料將被取代（建議先匯出備份）。`)) return;
                 try {
                     const parsed = JSON.parse(await idbGet('rp:' + day));
-                    state = { ...state, ...parsed, autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) } };
+                    state = { ...state, ...parsed, autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
+                            driveSync: state.driveSync };
                     saveState();
                     applyTheme();
                     populateCycleStartDayOptions();
@@ -825,7 +851,8 @@
                         state = {
                             ...state,
                             ...parsed,
-                            autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) }
+                            autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
+                            driveSync: { ...state.driveSync, ...(parsed.driveSync || {}) }
                         };
                     }
                 } catch (e) {
@@ -833,12 +860,14 @@
                 }
             }
 
-            function saveState() {
+            function saveState(touch = true) {
+                if (touch) state.updatedAt = Date.now();
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
                 } catch (e) {
                     console.error('儲存本機資料失敗:', e);
                 }
+                if (touch) scheduleDriveUpload();
             }
 
             function showToast(msg) {
@@ -988,6 +1017,7 @@
                     updateAutoBackupUI();
                     updateCycleSettingPreview();
                     renderRestorePoints();
+                    updateDriveUI();
                 }
             }
 
@@ -2217,7 +2247,8 @@
                             state = {
                                 ...state,
                                 ...parsed,
-                                autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) }
+                                autoBackup: { ...state.autoBackup, ...(parsed.autoBackup || {}) },
+                            driveSync: state.driveSync
                             };
                             saveState();
                             applyTheme();
@@ -2479,6 +2510,196 @@
                 if (req) { try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch (e) {} }
             }
 
+            // ================= Google Drive 同步（drive.appdata 隱藏資料夾） =================
+            let driveToken = null;
+            let driveTokenExp = 0;
+            let driveTokenClient = null;
+            let driveUploadTimer = null;
+            let driveSyncing = false;
+
+            function driveTokenValid() { return driveToken && Date.now() < driveTokenExp - 60000; }
+
+            function setDriveBanner(show) {
+                const el = document.getElementById('drive-banner');
+                if (el) el.classList.toggle('hidden', !show);
+            }
+
+            function updateDriveUI(msg) {
+                const status = document.getElementById('drive-status-text');
+                const btn = document.getElementById('btn-drive-toggle');
+                const syncBtn = document.getElementById('btn-drive-sync-now');
+                const on = !!state.driveSync?.enabled;
+                if (btn) {
+                    btn.textContent = on ? '中斷連線' : '連線';
+                    btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 ' + (on ? 'bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5]' : 'bg-[#5C5346] text-[#FAF8F5]');
+                }
+                if (syncBtn) syncBtn.classList.toggle('hidden', !on);
+                if (status) {
+                    status.textContent = msg || (on
+                        ? (state.driveSync.lastSyncTime ? `已連線 · 上次同步：${state.driveSync.lastSyncTime}` : '已連線 · 尚未同步')
+                        : '尚未連線');
+                }
+            }
+
+            // 取得 access token。interactive=true 時可彈出 Google 授權視窗（需由使用者點擊觸發）
+            function ensureDriveToken(interactive) {
+                return new Promise((resolve, reject) => {
+                    if (driveTokenValid()) return resolve(driveToken);
+                    if (!(window.google && google.accounts && google.accounts.oauth2)) return reject(new Error('Google 登入元件尚未載入（請確認網路）'));
+                    if (!driveTokenClient) {
+                        driveTokenClient = google.accounts.oauth2.initTokenClient({
+                            client_id: GOOGLE_CLIENT_ID,
+                            scope: DRIVE_SCOPE,
+                            callback: () => {}
+                        });
+                    }
+                    driveTokenClient.callback = (resp) => {
+                        if (resp.error) return reject(new Error(resp.error));
+                        driveToken = resp.access_token;
+                        driveTokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+                        resolve(driveToken);
+                    };
+                    driveTokenClient.error_callback = (err) => reject(new Error(err?.type || 'auth_failed'));
+                    driveTokenClient.requestAccessToken({ prompt: interactive ? (state.driveSync.fileId ? '' : 'consent') : 'none' });
+                });
+            }
+
+            async function driveFetch(url, opts = {}) {
+                const resp = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + driveToken } });
+                if (resp.status === 401) { driveToken = null; throw new Error('token_expired'); }
+                return resp;
+            }
+
+            async function findDriveFile() {
+                const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}'`);
+                const resp = await driveFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=1`);
+                if (!resp.ok) throw new Error('list_failed_' + resp.status);
+                const json = await resp.json();
+                return json.files?.[0] || null;
+            }
+
+            function drivePayload() {
+                const { driveSync, ...rest } = state;
+                return JSON.stringify(rest);
+            }
+
+            async function driveUpload() {
+                let fileId = state.driveSync.fileId;
+                const body = drivePayload();
+                let resp;
+                if (fileId) {
+                    resp = await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+                    if (resp.status === 404) { fileId = ''; }
+                }
+                if (!fileId) {
+                    const boundary = 'jz' + Date.now();
+                    const meta = JSON.stringify({ name: DRIVE_FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' });
+                    const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+                    resp = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: multipart });
+                }
+                if (!resp.ok) throw new Error('upload_failed_' + resp.status);
+                const json = await resp.json();
+                if (json.id) state.driveSync.fileId = json.id;
+                state.driveSync.syncedLocalAt = state.updatedAt;
+                state.driveSync.syncedRemoteAt = state.updatedAt;
+                state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
+                saveState(false);
+            }
+
+            async function driveDownloadRemote(fileId) {
+                const resp = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+                if (!resp.ok) throw new Error('download_failed_' + resp.status);
+                return resp.json();
+            }
+
+            async function applyRemoteState(remote) {
+                try { await idbSet('rp:' + new Date().toISOString().slice(0, 10) + ' 同步前', JSON.stringify(state)); } catch (e) {}
+                const keepDrive = state.driveSync;
+                state = { ...state, ...remote, autoBackup: { ...state.autoBackup, ...(remote.autoBackup || {}) }, driveSync: keepDrive };
+                state.driveSync.syncedLocalAt = state.updatedAt;
+                state.driveSync.syncedRemoteAt = state.updatedAt;
+                state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
+                saveState(false);
+                applyTheme();
+                populateCycleStartDayOptions();
+                renderAccountsTab();
+            }
+
+            async function syncNow(interactive = false) {
+                if (!state.driveSync.enabled || driveSyncing) return;
+                driveSyncing = true;
+                updateDriveUI('同步中…');
+                try {
+                    await ensureDriveToken(interactive);
+                    setDriveBanner(false);
+                    let file = null;
+                    if (state.driveSync.fileId) {
+                        try { const r = await driveFetch(`https://www.googleapis.com/drive/v3/files/${state.driveSync.fileId}?fields=id`); if (r.ok) file = { id: state.driveSync.fileId }; } catch (e) { if (e.message === 'token_expired') throw e; }
+                    }
+                    if (!file) file = await findDriveFile();
+                    if (!file) {
+                        await driveUpload();
+                        if (interactive) showToast('已建立雲端備份');
+                    } else {
+                        state.driveSync.fileId = file.id;
+                        const remote = await driveDownloadRemote(file.id);
+                        const rAt = Number(remote.updatedAt) || 0;
+                        const lAt = Number(state.updatedAt) || 0;
+                        const remoteChanged = rAt !== state.driveSync.syncedRemoteAt;
+                        const localChanged = lAt > state.driveSync.syncedLocalAt;
+                        if (!remoteChanged && !localChanged) {
+                            state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
+                            saveState(false);
+                            if (interactive) showToast('雲端與本機已是最新');
+                        } else if (!remoteChanged && localChanged) {
+                            await driveUpload();
+                            if (interactive) showToast('已上傳至 Google Drive');
+                        } else if (remoteChanged && !localChanged) {
+                            await applyRemoteState(remote);
+                            showToast('已從 Google Drive 載入較新的資料');
+                        } else {
+                            const useCloud = window.confirm('本機與雲端都有新的變動。\n\n按「確定」＝使用雲端版（覆蓋本機，覆蓋前會留還原點）\n按「取消」＝保留本機版並覆蓋雲端');
+                            if (useCloud) { await applyRemoteState(remote); showToast('已採用雲端版資料'); }
+                            else { await driveUpload(); showToast('已用本機版覆蓋雲端'); }
+                        }
+                    }
+                    updateDriveUI();
+                } catch (e) {
+                    console.warn('Drive 同步失敗', e);
+                    const needAuth = ['token_expired', 'popup_failed_to_open', 'popup_closed', 'access_denied', 'interaction_required', 'login_required', 'consent_required', 'immediate_failed', 'auth_failed'].some(k => String(e.message).includes(k));
+                    if (needAuth && !interactive) setDriveBanner(true);
+                    updateDriveUI(needAuth ? '需要重新連線' : '同步失敗：' + e.message);
+                    if (interactive) showToast(needAuth ? '授權未完成，請再試一次' : '同步失敗：' + e.message);
+                } finally {
+                    driveSyncing = false;
+                }
+            }
+
+            function scheduleDriveUpload() {
+                if (!state.driveSync?.enabled) return;
+                clearTimeout(driveUploadTimer);
+                driveUploadTimer = setTimeout(() => {
+                    if (driveTokenValid()) syncNow(false); else setDriveBanner(true);
+                }, 5000);
+            }
+
+            async function toggleDriveSync() {
+                if (state.driveSync.enabled) {
+                    if (!window.confirm('中斷與 Google Drive 的同步？（雲端已存的備份不會被刪除）')) return;
+                    state.driveSync.enabled = false;
+                    driveToken = null;
+                    saveState(false);
+                    setDriveBanner(false);
+                    updateDriveUI();
+                    showToast('已中斷 Google Drive 同步');
+                } else {
+                    state.driveSync.enabled = true;
+                    saveState(false);
+                    await syncNow(true);
+                    if (!driveTokenValid()) { state.driveSync.enabled = false; saveState(false); updateDriveUI(); }
+                }
+            }
+
             function registerServiceWorker() {
                 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
                     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2495,6 +2716,8 @@
                 loadState();
                 applyTheme();
                 saveRestorePoint();
+                updateDriveUI();
+                if (state.driveSync.enabled) setTimeout(() => syncNow(false), 1500);
                 idbGet('dirHandle').then(h => { if (h) fixedDirectoryHandle = h; }).catch(() => {});
                 applyCycleDefaultMonth();
                 populateCycleStartDayOptions();
@@ -2518,6 +2741,8 @@
                 calcInput,
                 clearAccountBalance,
                 restoreFromPoint,
+                syncNow,
+                toggleDriveSync,
                 calcBackspace,
                 calcClear,
                 calcOp,

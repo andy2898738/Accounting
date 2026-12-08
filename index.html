@@ -335,7 +335,7 @@
             <!-- ================= 分頁 4：管理備份 ================= -->
             <section id="tab-settings" class="hidden space-y-4">
                 <!-- 1. Google Drive 同步（主力雲端備份） -->
-                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-2.5">
+                <div class="bg-[#FAF8F5] dark:bg-[#25221F] rounded-2xl p-4 border border-[#E2DBD0] dark:border-[#38332E] muji-card space-y-3">
                     <div class="flex items-center justify-between gap-3">
                         <div>
                             <h3 class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] flex items-center gap-1.5"><i class="fa-brands fa-google-drive text-[#5B7052]"></i> Google Drive 雲端同步</h3>
@@ -343,7 +343,32 @@
                         </div>
                         <button type="button" id="btn-drive-toggle" onclick="window.app.toggleDriveSync()" class="px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 bg-[#5C5346] text-[#FAF8F5]">連線</button>
                     </div>
-                    <p class="text-[10px] text-[#8C8275] leading-relaxed">資料存放在您自己 Google Drive 的 App 專用隱藏資料夾，只有本 App 能讀寫。變動後約 5 秒自動上傳；換手機登入同一帳號即可還原。授權約每小時過期，過期時首頁會出現「重新連線」提示。</p>
+
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6] dark:bg-[#1B1916]">
+                        <button type="button" id="btn-mode-gas" onclick="window.app.setDriveMode('gas')" class="py-1.5 rounded-lg text-[11px] font-semibold transition">免登入 (GAS)</button>
+                        <button type="button" id="btn-mode-oauth" onclick="window.app.setDriveMode('oauth')" class="py-1.5 rounded-lg text-[11px] font-semibold transition">Google 帳號登入</button>
+                    </div>
+
+                    <div id="drive-gas-panel" class="space-y-2">
+                        <div class="space-y-1.5">
+                            <input type="url" id="gas-url-input" placeholder="貼上 GAS 網頁應用程式網址 (https://script.google.com/macros/s/.../exec)" class="w-full px-3 py-2 rounded-xl text-xs bg-[#F2EFE8] dark:bg-[#1B1916] border border-[#DCD5C7] dark:border-[#3D3832] text-[#2C2926] dark:text-[#EAE5DC] focus:outline-none focus:border-[#5B7052]">
+                            <input type="password" id="gas-secret-input" placeholder="自訂同步金鑰（與 GAS 腳本內 SECRET 一致）" class="w-full px-3 py-2 rounded-xl text-xs bg-[#F2EFE8] dark:bg-[#1B1916] border border-[#DCD5C7] dark:border-[#3D3832] text-[#2C2926] dark:text-[#EAE5DC] focus:outline-none focus:border-[#5B7052]">
+                        </div>
+                        <p class="text-[10px] text-[#8C8275] leading-relaxed">透過你自己的 Google Apps Script 讀寫你 Google Drive 中的 <code class="px-1 py-0.5 rounded bg-[#EFECE6] dark:bg-[#322E2A]">jizhang_backup.json</code>，設定一次即可永久免登入自動同步。</p>
+                        <details class="rounded-xl bg-[#F2EFE8] dark:bg-[#1B1916] border border-[#E2DBD0] dark:border-[#38332E] px-3 py-2">
+                            <summary class="text-[11px] font-semibold text-[#5C5346] dark:text-[#D6CFC5] cursor-pointer select-none">📖 如何設定免登入備份？（3 步驟 + 複製腳本）</summary>
+                            <div class="mt-2 space-y-2 text-[10px] text-[#6E6459] dark:text-[#B5ABA0] leading-relaxed">
+                                <ol class="list-decimal pl-4 space-y-1">
+                                    <li>開啟 <a href="https://script.google.com" target="_blank" rel="noopener" class="underline text-[#5B7052] font-semibold">script.google.com</a> 新增專案，貼上腳本並修改第 1 行的 <code class="px-1 rounded bg-[#E6E0D4] dark:bg-[#322E2A]">SECRET</code> 密碼。</li>
+                                    <li>點右上「部署」→「新增部署作業」→ 類型選「網頁應用程式」→ 執行身分選「<b>我</b>」、誰可以存取選「<b>所有人</b>」。</li>
+                                    <li>複製產生的網址貼到上方欄位、填入同一組金鑰，點「連線」即可。</li>
+                                </ol>
+                                <button type="button" onclick="window.app.copyGasScript()" class="w-full py-1.5 rounded-lg bg-[#5C5346] text-[#FAF8F5] text-[11px] font-semibold active:scale-95"><i class="fa-regular fa-copy mr-1"></i> 複製 GAS 腳本程式碼</button>
+                            </div>
+                        </details>
+                    </div>
+
+                    <p id="drive-oauth-hint" class="hidden text-[10px] text-[#8C8275] leading-relaxed">資料存放在您自己 Google Drive 的 App 專用隱藏資料夾，只有本 App 能讀寫。變動後約 5 秒自動上傳；換手機登入同一帳號即可還原。授權約每小時過期，過期時首頁會出現「重新連線」提示。</p>
                     <button type="button" id="btn-drive-sync-now" onclick="window.app.syncNow(true)" class="hidden w-full py-2.5 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#EAE5DC] text-xs font-semibold border border-[#DCD5C7] dark:border-[#453F39]"><i class="fa-solid fa-rotate mr-1"></i> 立即同步</button>
                 </div>
 
@@ -682,7 +707,7 @@
                 theme: 'light',
                 themeMode: 'auto',
                 updatedAt: 0,
-                driveSync: { enabled: false, fileId: '', syncedLocalAt: 0, syncedRemoteAt: 0, lastSyncTime: '' },
+                driveSync: { enabled: false, mode: 'gas', gasUrl: '', gasSecret: '', fileId: '', syncedLocalAt: 0, syncedRemoteAt: 0, lastSyncTime: '' },
                 usdTwdRate: 32.50,
                 cycleStartDay: 1,
                 accounts: [
@@ -779,10 +804,12 @@
                     if (raw) {
                         const parsed = JSON.parse(raw);
                         const { autoBackup: _legacy, ...cleanParsed } = parsed || {};
+                        const savedDrive = parsed?.driveSync || {};
+                        const inferredMode = savedDrive.mode || (savedDrive.enabled && savedDrive.fileId && !savedDrive.gasUrl ? 'oauth' : 'gas');
                         state = {
                             ...state,
                             ...cleanParsed,
-                            driveSync: { ...state.driveSync, ...(parsed?.driveSync || {}) }
+                            driveSync: { ...state.driveSync, ...savedDrive, mode: inferredMode }
                         };
                     }
                 } catch (e) {
@@ -2270,13 +2297,60 @@
                 if (req) { try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch (e) {} }
             }
 
-            // ================= Google Drive 同步（drive.appdata 隱藏資料夾） =================
+            // ================= Google Drive 同步（GAS 免登入 / drive.appdata） =================
             let driveToken = null;
             let driveTokenExp = 0;
             let driveTokenClient = null;
             let driveUploadTimer = null;
             let driveSyncing = false;
 
+            const GAS_SCRIPT_TEMPLATE = `// 請將此腳本貼到 Google Apps Script (https://script.google.com)
+// 部署為「網頁應用程式」：執行身分選「我」，誰可以存取選「所有人」
+
+const SECRET = 'change-me-to-your-secret'; // 請改成你自己的密碼（需與 App 內的金鑰一致）
+const FILE_NAME = 'jizhang_backup.json';
+
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (SECRET && body.secret !== SECRET) {
+      return jsonResponse({ ok: false, error: 'unauthorized' });
+    }
+    const action = body.action;
+    if (action === 'read') {
+      const file = findFile_();
+      if (!file) return jsonResponse({ ok: true, exists: false, data: null });
+      const content = file.getBlob().getDataAsString('UTF-8');
+      return jsonResponse({ ok: true, exists: true, data: content ? JSON.parse(content) : null });
+    }
+    if (action === 'write') {
+      const payload = JSON.stringify(body.data || {});
+      let file = findFile_();
+      if (file) {
+        file.setContent(payload);
+      } else {
+        file = DriveApp.createFile(FILE_NAME, payload, 'application/json');
+      }
+      return jsonResponse({ ok: true, fileId: file.getId() });
+    }
+    return jsonResponse({ ok: false, error: 'unknown_action' });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err) });
+  }
+}
+
+function findFile_() {
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  return files.hasNext() ? files.next() : null;
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+            function driveMode() { return state.driveSync?.mode || 'gas'; }
             function driveTokenValid() { return driveToken && Date.now() < driveTokenExp - 60000; }
 
             function setDriveBanner(show) {
@@ -2284,21 +2358,77 @@
                 if (el) el.classList.toggle('hidden', !show);
             }
 
+            function setDriveMode(mode) {
+                if (driveMode() === mode) return;
+                if (state.driveSync?.enabled) {
+                    if (!window.confirm('切換同步模式將會先中斷目前連線（雲端資料不會刪除），確定切換？')) return;
+                    state.driveSync.enabled = false;
+                    driveToken = null;
+                    setDriveBanner(false);
+                }
+                state.driveSync.mode = mode;
+                saveState(false);
+                updateDriveUI();
+            }
+
+            async function copyGasScript() {
+                try {
+                    await navigator.clipboard.writeText(GAS_SCRIPT_TEMPLATE);
+                    showToast('已複製 GAS 腳本，請貼到 script.google.com');
+                } catch (e) {
+                    showToast('複製失敗，請從專案中的 gas_backup.gs 複製');
+                }
+            }
+
             function updateDriveUI(msg) {
                 const status = document.getElementById('drive-status-text');
                 const btn = document.getElementById('btn-drive-toggle');
                 const syncBtn = document.getElementById('btn-drive-sync-now');
+                const gasPanel = document.getElementById('drive-gas-panel');
+                const oauthHint = document.getElementById('drive-oauth-hint');
+                const btnGas = document.getElementById('btn-mode-gas');
+                const btnOauth = document.getElementById('btn-mode-oauth');
+                const urlInput = document.getElementById('gas-url-input');
+                const secretInput = document.getElementById('gas-secret-input');
+
+                const mode = driveMode();
                 const on = !!state.driveSync?.enabled;
+                if (btnGas && btnOauth) {
+                    const activeCls = 'py-1.5 rounded-lg text-[11px] font-semibold transition bg-[#FAF8F5] dark:bg-[#2C2824] text-[#2C2926] dark:text-[#F3EFEA] shadow-sm';
+                    const idleCls = 'py-1.5 rounded-lg text-[11px] font-semibold transition text-[#8C8275]';
+                    btnGas.className = mode === 'gas' ? activeCls : idleCls;
+                    btnOauth.className = mode === 'oauth' ? activeCls : idleCls;
+                }
+                if (gasPanel) gasPanel.classList.toggle('hidden', mode !== 'gas');
+                if (oauthHint) oauthHint.classList.toggle('hidden', mode !== 'oauth');
+                if (urlInput && document.activeElement !== urlInput) urlInput.value = state.driveSync?.gasUrl || '';
+                if (secretInput && document.activeElement !== secretInput) secretInput.value = state.driveSync?.gasSecret || '';
+
                 if (btn) {
                     btn.textContent = on ? '中斷連線' : '連線';
                     btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 ' + (on ? 'bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5]' : 'bg-[#5C5346] text-[#FAF8F5]');
                 }
                 if (syncBtn) syncBtn.classList.toggle('hidden', !on);
                 if (status) {
+                    const modeLabel = mode === 'gas' ? '免登入 GAS' : 'Google 帳號';
                     status.textContent = msg || (on
-                        ? (state.driveSync.lastSyncTime ? `已連線 · 上次同步：${state.driveSync.lastSyncTime}` : '已連線 · 尚未同步')
+                        ? (state.driveSync.lastSyncTime ? `已連線 (${modeLabel}) · 上次同步：${state.driveSync.lastSyncTime}` : `已連線 (${modeLabel}) · 尚未同步`)
                         : '尚未連線');
                 }
+            }
+
+            async function gasRequest(action, data) {
+                const url = (state.driveSync?.gasUrl || '').trim();
+                if (!url) throw new Error('請先填入 GAS 網頁應用程式網址');
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action, secret: state.driveSync?.gasSecret || '', data })
+                });
+                if (!resp.ok) throw new Error('http_' + resp.status);
+                const json = await resp.json();
+                if (!json.ok) throw new Error(json.error || 'gas_error');
+                return json;
             }
 
             // 取得 access token。interactive=true 時可彈出 Google 授權視窗（需由使用者點擊觸發）
@@ -2344,6 +2474,15 @@
             }
 
             async function driveUpload() {
+                if (driveMode() === 'gas') {
+                    const res = await gasRequest('write', JSON.parse(drivePayload()));
+                    if (res.fileId) state.driveSync.fileId = res.fileId;
+                    state.driveSync.syncedLocalAt = state.updatedAt;
+                    state.driveSync.syncedRemoteAt = state.updatedAt;
+                    state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
+                    saveState(false);
+                    return;
+                }
                 let fileId = state.driveSync.fileId;
                 const body = drivePayload();
                 let resp;
@@ -2386,11 +2525,45 @@
                 renderAccountsTab();
             }
 
+            async function resolveRemoteAndSync(remote, interactive) {
+                if (!remote) {
+                    await driveUpload();
+                    if (interactive) showToast('已建立雲端備份');
+                    return;
+                }
+                const rAt = Number(remote.updatedAt) || 0;
+                const lAt = Number(state.updatedAt) || 0;
+                const remoteChanged = rAt !== state.driveSync.syncedRemoteAt;
+                const localChanged = lAt > state.driveSync.syncedLocalAt;
+                if (!remoteChanged && !localChanged) {
+                    state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
+                    saveState(false);
+                    if (interactive) showToast('雲端與本機已是最新');
+                } else if (!remoteChanged && localChanged) {
+                    await driveUpload();
+                    if (interactive) showToast('已上傳至 Google Drive');
+                } else if (remoteChanged && !localChanged) {
+                    await applyRemoteState(remote);
+                    showToast('已從 Google Drive 載入較新的資料');
+                } else {
+                    const useCloud = window.confirm('本機與雲端都有新的變動。\n\n按「確定」＝使用雲端版（覆蓋本機，覆蓋前會留還原點）\n按「取消」＝保留本機版並覆蓋雲端');
+                    if (useCloud) { await applyRemoteState(remote); showToast('已採用雲端版資料'); }
+                    else { await driveUpload(); showToast('已用本機版覆蓋雲端'); }
+                }
+            }
+
             async function syncNow(interactive = false) {
-                if (!state.driveSync.enabled || driveSyncing) return;
+                if (!state.driveSync.enabled || driveSyncing) return false;
                 driveSyncing = true;
                 updateDriveUI('同步中…');
                 try {
+                    if (driveMode() === 'gas') {
+                        setDriveBanner(false);
+                        const res = await gasRequest('read');
+                        await resolveRemoteAndSync(res.exists ? res.data : null, interactive);
+                        updateDriveUI();
+                        return true;
+                    }
                     await ensureDriveToken(interactive);
                     setDriveBanner(false);
                     let file = null;
@@ -2399,38 +2572,27 @@
                     }
                     if (!file) file = await findDriveFile();
                     if (!file) {
-                        await driveUpload();
-                        if (interactive) showToast('已建立雲端備份');
+                        await resolveRemoteAndSync(null, interactive);
                     } else {
                         state.driveSync.fileId = file.id;
                         const remote = await driveDownloadRemote(file.id);
-                        const rAt = Number(remote.updatedAt) || 0;
-                        const lAt = Number(state.updatedAt) || 0;
-                        const remoteChanged = rAt !== state.driveSync.syncedRemoteAt;
-                        const localChanged = lAt > state.driveSync.syncedLocalAt;
-                        if (!remoteChanged && !localChanged) {
-                            state.driveSync.lastSyncTime = new Date().toLocaleString('zh-TW', { hour12: false });
-                            saveState(false);
-                            if (interactive) showToast('雲端與本機已是最新');
-                        } else if (!remoteChanged && localChanged) {
-                            await driveUpload();
-                            if (interactive) showToast('已上傳至 Google Drive');
-                        } else if (remoteChanged && !localChanged) {
-                            await applyRemoteState(remote);
-                            showToast('已從 Google Drive 載入較新的資料');
-                        } else {
-                            const useCloud = window.confirm('本機與雲端都有新的變動。\n\n按「確定」＝使用雲端版（覆蓋本機，覆蓋前會留還原點）\n按「取消」＝保留本機版並覆蓋雲端');
-                            if (useCloud) { await applyRemoteState(remote); showToast('已採用雲端版資料'); }
-                            else { await driveUpload(); showToast('已用本機版覆蓋雲端'); }
-                        }
+                        await resolveRemoteAndSync(remote, interactive);
                     }
                     updateDriveUI();
+                    return true;
                 } catch (e) {
                     console.warn('Drive 同步失敗', e);
-                    const needAuth = ['token_expired', 'popup_failed_to_open', 'popup_closed', 'access_denied', 'interaction_required', 'login_required', 'consent_required', 'immediate_failed', 'auth_failed'].some(k => String(e.message).includes(k));
-                    if (needAuth && !interactive) setDriveBanner(true);
-                    updateDriveUI(needAuth ? '需要重新連線' : '同步失敗：' + e.message);
-                    if (interactive) showToast(needAuth ? '授權未完成，請再試一次' : '同步失敗：' + e.message);
+                    if (driveMode() === 'gas') {
+                        const errMsg = e.message === 'unauthorized' ? '金鑰錯誤，請檢查 GAS SECRET' : '同步失敗：' + e.message;
+                        updateDriveUI(errMsg);
+                        if (interactive) showToast(errMsg);
+                    } else {
+                        const needAuth = ['token_expired', 'popup_failed_to_open', 'popup_closed', 'access_denied', 'interaction_required', 'login_required', 'consent_required', 'immediate_failed', 'auth_failed'].some(k => String(e.message).includes(k));
+                        if (needAuth && !interactive) setDriveBanner(true);
+                        updateDriveUI(needAuth ? '需要重新連線' : '同步失敗：' + e.message);
+                        if (interactive) showToast(needAuth ? '授權未完成，請再試一次' : '同步失敗：' + e.message);
+                    }
+                    return false;
                 } finally {
                     driveSyncing = false;
                 }
@@ -2440,7 +2602,11 @@
                 if (!state.driveSync?.enabled) return;
                 clearTimeout(driveUploadTimer);
                 driveUploadTimer = setTimeout(() => {
-                    if (driveTokenValid()) syncNow(false); else setDriveBanner(true);
+                    if (driveMode() === 'gas') {
+                        syncNow(false);
+                    } else {
+                        if (driveTokenValid()) syncNow(false); else setDriveBanner(true);
+                    }
                 }, 5000);
             }
 
@@ -2454,10 +2620,25 @@
                     updateDriveUI();
                     showToast('已中斷 Google Drive 同步');
                 } else {
-                    state.driveSync.enabled = true;
-                    saveState(false);
-                    await syncNow(true);
-                    if (!driveTokenValid()) { state.driveSync.enabled = false; saveState(false); updateDriveUI(); }
+                    if (driveMode() === 'gas') {
+                        const url = (document.getElementById('gas-url-input')?.value || '').trim();
+                        const secret = (document.getElementById('gas-secret-input')?.value || '').trim();
+                        if (!/^https:\/\/script\.google\.com\/macros\//.test(url)) {
+                            showToast('請填入正確的 GAS 網頁應用程式網址');
+                            return;
+                        }
+                        state.driveSync.gasUrl = url;
+                        state.driveSync.gasSecret = secret;
+                        state.driveSync.enabled = true;
+                        saveState(false);
+                        const ok = await syncNow(true);
+                        if (!ok) { state.driveSync.enabled = false; saveState(false); updateDriveUI(); }
+                    } else {
+                        state.driveSync.enabled = true;
+                        saveState(false);
+                        await syncNow(true);
+                        if (!driveTokenValid()) { state.driveSync.enabled = false; saveState(false); updateDriveUI(); }
+                    }
                 }
             }
 
@@ -2501,6 +2682,8 @@
                 restoreFromPoint,
                 syncNow,
                 toggleDriveSync,
+                setDriveMode,
+                copyGasScript,
                 calcBackspace,
                 calcClear,
                 calcOp,

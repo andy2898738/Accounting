@@ -4,6 +4,10 @@
 const SECRET = 'change-me-to-your-secret'; // 請改成你自己的密碼（需與 App 內的金鑰一致）
 const FILE_NAME = 'jizhang_backup.json';
 
+function doGet() {
+  return jsonResponse({ ok: true, status: 'ready' });
+}
+
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');

@@ -91,10 +91,7 @@
                         <button type="button" onclick="window.app.changeMonth(-1)" aria-label="上個月" class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
                             <i class="fa-solid fa-chevron-left text-xs"></i>
                         </button>
-                        <div class="px-2 text-center select-none">
-                            <div id="current-month-label" class="text-xs font-semibold text-[#3E3A36] dark:text-[#EAE5DC] tabular-nums leading-tight">2026-11</div>
-                            <div id="current-cycle-sub" class="text-[9px] text-[#8C8275] tabular-nums leading-tight">01日~30日</div>
-                        </div>
+                        <div id="current-month-label" class="px-2 text-xs font-semibold text-[#3E3A36] dark:text-[#EAE5DC] tabular-nums select-none">2026-11</div>
                         <button type="button" onclick="window.app.changeMonth(1)" aria-label="下個月" class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
                             <i class="fa-solid fa-chevron-right text-xs"></i>
                         </button>
@@ -895,11 +892,9 @@
 
                 // 週期：起始日 ～ 當月月底；說明文字
                 const monthLabel = document.getElementById('current-month-label');
-                const cycleSub = document.getElementById('current-cycle-sub');
                 const cycleBadge = document.getElementById('cycle-period-badge');
 
                 if (monthLabel) monthLabel.textContent = mk;
-                if (cycleSub) cycleSub.textContent = `${startStr}日~${endStr}日`;
                 if (cycleBadge) {
                     cycleBadge.innerHTML = `<i class="fa-regular fa-calendar text-[10px] text-[#7F1D1D] dark:text-[#E07A7A]"></i><span>計算週期：${mk}-${startStr} ～ ${mk}-${endStr}（月底結算）</span>`;
                 }

@@ -73,31 +73,34 @@
     <div class="max-w-md mx-auto min-h-screen bg-[#F7F5F0]/95 dark:bg-[#1E1C1A]/95 flex flex-col relative border-x border-[#E4DFD5] dark:border-[#332F2B]">
 
         <!-- 頂部導覽列 -->
-        <header class="sticky top-0 z-30 bg-[#F7F5F0]/90 dark:bg-[#1E1C1A]/90 backdrop-blur-md border-b border-[#E4DFD5] dark:border-[#332F2B] px-4 py-3 pt-safe">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-[#7F1D1D] dark:bg-[#991B1B] flex items-center justify-center text-[#FAF8F5] shadow-sm">
-                        <i class="fa-solid fa-book-open text-sm"></i>
+        <header class="sticky top-0 z-30 bg-[#F7F5F0]/90 dark:bg-[#1E1C1A]/90 backdrop-blur-md border-b border-[#E4DFD5] dark:border-[#332F2B] px-3.5 py-2.5 pt-safe">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <div class="w-8 h-8 rounded-xl bg-[#7F1D1D] dark:bg-[#991B1B] flex items-center justify-center text-[#FAF8F5] shadow-sm shrink-0">
+                        <i class="fa-solid fa-book-open text-xs"></i>
                     </div>
-                    <div>
-                        <h1 class="text-base font-semibold tracking-wide text-[#2C2926] dark:text-[#F3EFEA] leading-tight">你記帳嗎?</h1>
-                        <p class="text-[11px] text-[#8C8275] dark:text-[#A3998B]">生活家計 × 股票資產手帳</p>
+                    <div class="min-w-0">
+                        <h1 class="text-sm font-semibold tracking-wide text-[#2C2926] dark:text-[#F3EFEA] leading-tight whitespace-nowrap">你記帳嗎?</h1>
+                        <p class="text-[10px] text-[#8C8275] dark:text-[#A3998B] leading-tight whitespace-nowrap truncate">生活家計 × 股票資產手帳</p>
                     </div>
                 </div>
 
                 <!-- 月份切換器 & 深淺色切換 -->
-                <div class="flex items-center gap-1.5">
-                    <div class="flex items-center bg-[#EFECE6] dark:bg-[#2A2724] rounded-xl p-1 border border-[#E0DAD0] dark:border-[#3B3631]">
-                        <button type="button" onclick="window.app.changeMonth(-1)" aria-label="上個月" class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
-                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                <div class="flex items-center gap-1 shrink-0">
+                    <div class="flex items-center bg-[#EFECE6] dark:bg-[#2A2724] rounded-xl p-0.5 border border-[#E0DAD0] dark:border-[#3B3631] shrink-0">
+                        <button type="button" onclick="window.app.changeMonth(-1)" aria-label="上個月" class="w-6 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
+                            <i class="fa-solid fa-chevron-left text-[11px]"></i>
                         </button>
-                        <div id="current-month-label" class="px-2 text-xs font-semibold text-[#3E3A36] dark:text-[#EAE5DC] tabular-nums select-none">2026-11</div>
-                        <button type="button" onclick="window.app.changeMonth(1)" aria-label="下個月" class="w-7 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
-                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        <button type="button" onclick="window.app.openMonthPicker()" aria-label="選擇月份" class="px-1.5 h-7 rounded-lg text-xs font-semibold text-[#3E3A36] dark:text-[#EAE5DC] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] tabular-nums whitespace-nowrap flex items-center gap-1 transition active:scale-95">
+                            <span id="current-month-label">2026-11</span>
+                            <i class="fa-regular fa-calendar text-[10px] opacity-60"></i>
+                        </button>
+                        <button type="button" onclick="window.app.changeMonth(1)" aria-label="下個月" class="w-6 h-7 rounded-lg flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] hover:bg-[#FAF8F5] dark:hover:bg-[#383430] transition active:scale-95">
+                            <i class="fa-solid fa-chevron-right text-[11px]"></i>
                         </button>
                     </div>
-                    <button type="button" onclick="window.app.toggleTheme()" aria-label="切換深淺色" class="w-9 h-9 rounded-xl bg-[#EFECE6] dark:bg-[#2A2724] border border-[#E0DAD0] dark:border-[#3B3631] flex items-center justify-center text-[#6E6459] dark:text-[#D9B98E] hover:bg-[#E5E0D8] transition active:scale-95">
-                        <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+                    <button type="button" onclick="window.app.toggleTheme()" aria-label="切換深淺色" class="w-8 h-8 rounded-xl bg-[#EFECE6] dark:bg-[#2A2724] border border-[#E0DAD0] dark:border-[#3B3631] flex items-center justify-center text-[#6E6459] dark:text-[#D9B98E] hover:bg-[#E5E0D8] transition active:scale-95 shrink-0">
+                        <i id="theme-icon" class="fa-solid fa-moon text-xs"></i>
                     </button>
                 </div>
             </div>
@@ -675,6 +678,27 @@
         </div>
     </div>
 
+    <!-- ================= 彈窗 5：月曆月份選擇器 ================= -->
+    <div id="month-picker-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+        <div onclick="window.app.closeMonthPicker()" class="absolute inset-0 bg-[#2C2926]/50 backdrop-blur-sm"></div>
+        <div class="relative w-full max-w-xs bg-[#FAF8F5] dark:bg-[#24211E] rounded-2xl p-4 shadow-2xl border border-[#E2DBD0] dark:border-[#38332E] space-y-3">
+            <div class="flex items-center justify-between">
+                <button type="button" onclick="window.app.shiftPickerYear(-1)" aria-label="上一年" class="w-8 h-8 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] active:scale-95">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+                <div id="month-picker-year" class="text-sm font-semibold text-[#2C2926] dark:text-[#F3EFEA] tabular-nums">2026 年</div>
+                <button type="button" onclick="window.app.shiftPickerYear(1)" aria-label="下一年" class="w-8 h-8 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] flex items-center justify-center text-[#5C5346] dark:text-[#D6CFC5] active:scale-95">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+            <div id="month-picker-grid" class="grid grid-cols-3 gap-2"></div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="window.app.jumpToCurrentMonth()" class="flex-1 py-2 rounded-xl bg-[#EFECE6] dark:bg-[#322E2A] text-[#5C5346] dark:text-[#D6CFC5] text-xs font-semibold active:scale-95">回到本月</button>
+                <button type="button" onclick="window.app.closeMonthPicker()" class="flex-1 py-2 rounded-xl bg-[#5C5346] text-[#FAF8F5] text-xs font-semibold active:scale-95">關閉</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 輕量提示吐司 (Toast) -->
     <div id="toast-box" class="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
         <div id="toast-message" class="bg-[#3E3A36]/95 dark:bg-[#FAF8F5]/95 text-[#FAF8F5] dark:text-[#2C2926] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
@@ -904,6 +928,57 @@
                 currentMonth += delta;
                 if (currentMonth > 12) { currentMonth = 1; currentYear += 1; }
                 if (currentMonth < 1) { currentMonth = 12; currentYear -= 1; }
+                updateMonthHeaderUI();
+                renderAccountsTab();
+            }
+
+            let pickerYear = currentYear;
+            function renderMonthPickerGrid() {
+                const yearEl = document.getElementById('month-picker-year');
+                const gridEl = document.getElementById('month-picker-grid');
+                if (yearEl) yearEl.textContent = `${pickerYear} 年`;
+                if (!gridEl) return;
+                const realNow = new Date();
+                const realY = realNow.getFullYear();
+                const realM = realNow.getMonth() + 1;
+                let html = '';
+                for (let m = 1; m <= 12; m++) {
+                    const mk = `${pickerYear}-${String(m).padStart(2, '0')}`;
+                    const isSelected = pickerYear === currentYear && m === currentMonth;
+                    const isRealNow = pickerYear === realY && m === realM;
+                    const hasData = (state.balances && state.balances[mk] && Object.keys(state.balances[mk]).length > 0) || Boolean(state.memos && state.memos[mk]);
+                    const cls = isSelected
+                        ? 'bg-[#7F1D1D] dark:bg-[#991B1B] text-[#FAF8F5] border-[#7F1D1D] dark:border-[#991B1B]'
+                        : isRealNow
+                            ? 'bg-[#EFECE6] dark:bg-[#322E2A] text-[#7F1D1D] dark:text-[#E07A7A] border-[#C9BFB0] dark:border-[#524B43]'
+                            : 'bg-[#F2EFE8] dark:bg-[#1B1916] text-[#3E3A36] dark:text-[#EAE5DC] border-[#E2DBD0] dark:border-[#36312C] hover:bg-[#EFECE6] dark:hover:bg-[#2C2824]';
+                    const dotCls = isSelected ? 'bg-[#FAF8F5]' : 'bg-[#5B7052] dark:bg-[#8FB082]';
+                    html += `<button type="button" onclick="window.app.selectPickerMonth(${m})" class="relative py-2.5 rounded-xl border text-xs font-semibold tabular-nums transition active:scale-95 ${cls}">${m} 月${hasData ? `<span class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full ${dotCls}"></span>` : ''}</button>`;
+                }
+                gridEl.innerHTML = html;
+            }
+            function openMonthPicker() {
+                pickerYear = currentYear;
+                renderMonthPickerGrid();
+                document.getElementById('month-picker-modal')?.classList.remove('hidden');
+            }
+            function closeMonthPicker() {
+                document.getElementById('month-picker-modal')?.classList.add('hidden');
+            }
+            function shiftPickerYear(delta) {
+                pickerYear += delta;
+                renderMonthPickerGrid();
+            }
+            function selectPickerMonth(m) {
+                currentYear = pickerYear;
+                currentMonth = m;
+                closeMonthPicker();
+                updateMonthHeaderUI();
+                renderAccountsTab();
+            }
+            function jumpToCurrentMonth() {
+                applyCycleDefaultMonth();
+                closeMonthPicker();
                 updateMonthHeaderUI();
                 renderAccountsTab();
             }
@@ -2666,6 +2741,11 @@ function jsonResponse(obj) {
 
             window.app = {
                 changeMonth,
+                openMonthPicker,
+                closeMonthPicker,
+                shiftPickerYear,
+                selectPickerMonth,
+                jumpToCurrentMonth,
                 toggleTheme,
                 switchTab,
                 copyPreviousMonthBalances,
